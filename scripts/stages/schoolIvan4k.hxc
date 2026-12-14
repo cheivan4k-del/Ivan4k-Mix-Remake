@@ -1,0 +1,718 @@
+import funkin.graphics.shaders.AdjustColorShader;
+import funkin.Paths;
+import funkin.play.PlayState;
+import funkin.play.character.BaseCharacter;
+import funkin.play.character.CharacterType;
+import funkin.play.stage.Stage;
+import StringTools;
+
+class SchoolIvan4kStage extends Stage
+{
+  function new()
+  {
+    super('schoolIvan4k');
+  }
+
+  var maskProps:SchoolIvan4kMaskProps = new SchoolIvan4kMaskProps();
+
+  // Per-character blend shaders.
+  var bfShader:PixelMaskBlendShader;
+  var gfShader:PixelMaskBlendShader;
+  var dadShader:PixelMaskBlendShader;
+
+  // Per-character mask atlas frames.
+  var bfMaskFrames:Dynamic;
+  var gfMaskFrames:Dynamic;
+  var dadMaskFrames:Dynamic;
+
+  var rosesBackgroundShader:AdjustColorShader;
+  var rosesLookApplied:Bool = false;
+  var wasRosesSongLastTick:Bool = false;
+
+  // Editor values per role: [BF, GF, DAD]
+  var editorMaskAlpha:Array<Float>;
+  var editorMaskHue:Array<Float>;
+  var editorCharHue:Array<Float>;
+  var editorCharBrightness:Array<Float>;
+  var editorCharSaturation:Array<Float>;
+  var editorCharContrast:Array<Float>;
+
+  function onCreate(event:ScriptEvent):Void
+  {
+    super.onCreate(event);
+
+    initEditorValues();
+    setAllMaskBypass(false);
+
+    tryApplyRosesBackgroundLook();
+  }
+
+  override function addCharacter(character:BaseCharacter, charType:CharacterType):Void
+  {
+    super.addCharacter(character, charType);
+    character.antialiasing = false;
+    applyMaskLayerShader(character, charType);
+  }
+
+  override function onUpdate(event:UpdateScriptEvent):Void
+  {
+    super.onUpdate(event);
+
+    handleRosesSongTransition();
+    if (isRosesSong())
+    {
+      if (!rosesLookApplied) tryApplyRosesBackgroundLook();
+      enforceRosesBackgroundLook();
+    }
+
+    enforceCharacterShaders();
+    updateAllCharacterFrames();
+  }
+
+  override function onGameOver(event:ScriptEvent):Void
+  {
+    super.onGameOver(event);
+    setAllMaskBypass(true);
+  }
+
+  override function onSongRetry(event:ScriptEvent):Void
+  {
+    super.onSongRetry(event);
+    setAllMaskBypass(false);
+  }
+
+  function applyMaskLayerShader(character:BaseCharacter, charType:CharacterType):Void
+  {
+    var shader = new PixelMaskBlendShader(maskProps.maskLibrary);
+    var maskFrames:Dynamic = null;
+
+    var maskPath:String = maskProps.resolveMaskPath(character.characterId, charType);
+    if (maskPath != null && maskPath != '')
+    {
+      maskFrames = loadMaskAtlas(maskPath);
+      var maskBitmap:Dynamic = loadMaskBitmap(maskPath);
+      if (maskBitmap != null)
+      {
+        shader.setMaskTexture(maskBitmap);
+        shader.setMaskEnabled(true);
+      }
+      else
+      {
+        shader.setMaskEnabled(false);
+        trace('[schoolIvan4k] mask bitmap not found for ' + maskPath);
+      }
+    }
+    else
+    {
+      shader.setMaskEnabled(false);
+    }
+
+    character.shader = shader;
+    setShaderByType(charType, shader);
+    setMaskFramesByType(charType, maskFrames);
+
+    updateCharacterFrame(charType);
+  }
+
+  function bindCharacterFrameSync(character:BaseCharacter, charType:CharacterType):Void
+  {
+    // Intentionally disabled.
+    // We sync mask frames in onUpdate() (updateAllCharacterFrames).
+    // This avoids stale anonymous callbacks after death/retry.
+    return;
+  }
+
+  function updateAllCharacterFrames():Void
+  {
+    updateCharacterFrame(CharacterType.BF);
+    updateCharacterFrame(CharacterType.GF);
+    updateCharacterFrame(CharacterType.DAD);
+  }
+
+  function updateCharacterFrame(charType:CharacterType):Void
+  {
+    var character = getCharacterByType(charType);
+    var shader = getShaderByType(charType);
+    var maskFrames = getMaskFramesByType(charType);
+
+    if (character == null || shader == null) return;
+
+    configureShaderForCharacter(shader, charType);
+
+    // During death animations, disable only the mask layer
+    // so game-over sprites don't get corrupted by mask sync.
+    if (isCharacterInDeathAnimation(character))
+    {
+      shader.setMaskEnabled(false);
+      return;
+    }
+
+    if (character.frame == null)
+    {
+      shader.setMaskEnabled(false);
+      return;
+    }
+
+    setShaderFrameBounds(shader, character.frame, true);
+
+    if (maskFrames == null)
+    {
+      shader.setMaskEnabled(false);
+      return;
+    }
+
+    var maskFrame:Dynamic = null;
+    var frameName:String = character.frame.name;
+    if (frameName != null && frameName != '')
+    {
+      try
+      {
+        maskFrame = maskFrames.getByName(frameName);
+      }
+      catch (e:Dynamic)
+      {
+      }
+    }
+
+    if (maskFrame == null)
+    {
+      try
+      {
+        var idx:Int = character.frame.frameIndex;
+        if (idx >= 0 && idx < maskFrames.frames.length)
+        {
+          maskFrame = maskFrames.frames[idx];
+        }
+      }
+      catch (e:Dynamic)
+      {
+      }
+    }
+
+    if (maskFrame == null)
+    {
+      // Keep mask visible with base bounds when exact frame name/index is unavailable.
+      shader.setMaskEnabled(true);
+      setShaderFrameBounds(shader, character.frame, false);
+      return;
+    }
+
+    setShaderFrameBounds(shader, maskFrame, false);
+    shader.setMaskEnabled(true);
+  }
+
+  function isCharacterInDeathAnimation(character:BaseCharacter):Bool
+  {
+    if (character == null) return false;
+
+    var animName:String = null;
+    try
+    {
+      animName = character.getCurrentAnimation();
+    }
+    catch (e:Dynamic)
+    {
+    }
+
+    if (animName == null || animName == '')
+    {
+      try
+      {
+        var curAnim:Dynamic = character.animation.curAnim;
+        if (curAnim != null) animName = curAnim.name;
+      }
+      catch (e:Dynamic)
+      {
+      }
+    }
+
+    if (animName == null || animName == '') return false;
+
+    var lowered = animName.toLowerCase();
+    return lowered.indexOf('death') != -1 || lowered.indexOf('gameover') == 0;
+  }
+
+  function setShaderFrameBounds(shader:PixelMaskBlendShader, frame:Dynamic, isBase:Bool):Void
+  {
+    if (shader == null || frame == null) return;
+
+    try
+    {
+      var uv:Dynamic = Reflect.field(frame, 'uv');
+      if (uv == null) return;
+
+      var l:Float = Reflect.field(uv, 'left');
+      var t:Float = Reflect.field(uv, 'top');
+      var r:Float = Reflect.field(uv, 'right');
+      var b:Float = Reflect.field(uv, 'bottom');
+
+      if (isBase) shader.setBaseFrame(l, t, r, b);
+      else shader.setMaskFrame(l, t, r, b);
+    }
+    catch (e:Dynamic)
+    {
+    }
+  }
+
+  function configureShaderForCharacter(shader:PixelMaskBlendShader, charType:CharacterType):Void
+  {
+    if (shader == null) return;
+
+    var idx:Int = roleIndexFromType(charType);
+
+    var onRoses:Bool = isRosesSong();
+    var useRosesCharacterProfile:Bool = onRoses && maskProps.useRosesCharacterMaskProfile;
+
+    var baseMaskColor:Int = maskProps.normalMaskColor;
+    var baseMaskHue:Float = 0;
+    var baseMaskLayerBrightness:Float = maskProps.normalMaskLayerBrightness;
+    var baseCharHue:Float = maskProps.normalMaskHue;
+    var baseCharBrightness:Float = maskProps.normalMaskBrightness;
+    var baseCharSaturation:Float = maskProps.normalMaskSaturation;
+    var baseCharContrast:Float = maskProps.normalMaskContrast;
+
+    // Roses mask look should always apply on Roses.
+    if (onRoses)
+    {
+      baseMaskColor = maskProps.rosesMaskColor;
+      baseMaskHue = maskProps.rosesMaskHue;
+      baseMaskLayerBrightness = maskProps.rosesMaskLayerBrightness;
+    }
+
+    // Optional: Roses character-color profile.
+    if (useRosesCharacterProfile)
+    {
+      baseCharHue = maskProps.rosesMaskHue;
+      baseCharBrightness = maskProps.rosesMaskBrightness;
+      baseCharSaturation = maskProps.rosesMaskSaturation;
+      baseCharContrast = maskProps.rosesMaskContrast;
+    }
+
+    // Mask is always fully visible (no transparency).
+    shader.setMaskAlpha(1.0);
+    shader.setMaskHue(baseMaskHue + editorMaskHue[idx]);
+    shader.setMaskBrightness(baseMaskLayerBrightness);
+    shader.setMaskTint(baseMaskColor);
+
+    shader.setCharacterAdjust(
+      baseCharBrightness + editorCharBrightness[idx],
+      baseCharHue + editorCharHue[idx],
+      baseCharContrast + editorCharContrast[idx],
+      baseCharSaturation + editorCharSaturation[idx]
+    );
+  }
+
+  function enforceCharacterShaders():Void
+  {
+    var bf = getBoyfriend();
+    if (bf != null && bfShader != null && bf.shader != bfShader) bf.shader = bfShader;
+
+    var gf = getGirlfriend();
+    if (gf != null && gfShader != null && gf.shader != gfShader) gf.shader = gfShader;
+
+    var dad = getDad();
+    if (dad != null && dadShader != null && dad.shader != dadShader) dad.shader = dadShader;
+  }
+
+  function setAllMaskBypass(value:Bool):Void
+  {
+    if (bfShader != null) bfShader.setBypass(value);
+    if (gfShader != null) gfShader.setBypass(value);
+    if (dadShader != null) dadShader.setBypass(value);
+  }
+
+  function loadMaskAtlas(maskPath:String):Dynamic
+  {
+    try
+    {
+      return Paths.getSparrowAtlas(maskPath, maskProps.maskLibrary);
+    }
+    catch (e1:Dynamic)
+    {
+    }
+
+    try
+    {
+      return Paths.getSparrowAtlas(maskPath);
+    }
+    catch (e2:Dynamic)
+    {
+    }
+
+    return null;
+  }
+
+  function loadMaskBitmap(maskPath:String):Dynamic
+  {
+    try
+    {
+      return Assets.getBitmapData(Paths.image(maskPath, maskProps.maskLibrary), false);
+    }
+    catch (e1:Dynamic)
+    {
+    }
+
+    try
+    {
+      return Assets.getBitmapData(Paths.image(maskPath), false);
+    }
+    catch (e2:Dynamic)
+    {
+    }
+
+    return null;
+  }
+
+  function roleIndexFromType(charType:CharacterType):Int
+  {
+    if (charType == CharacterType.BF) return 0;
+    if (charType == CharacterType.GF) return 1;
+    if (charType == CharacterType.DAD) return 2;
+    return 0;
+  }
+
+  function getCharacterByType(charType:CharacterType):BaseCharacter
+  {
+    if (charType == CharacterType.BF) return getBoyfriend();
+    if (charType == CharacterType.GF) return getGirlfriend();
+    if (charType == CharacterType.DAD) return getDad();
+    return null;
+  }
+
+  function setShaderByType(charType:CharacterType, shader:PixelMaskBlendShader):Void
+  {
+    if (charType == CharacterType.BF) bfShader = shader;
+    if (charType == CharacterType.GF) gfShader = shader;
+    if (charType == CharacterType.DAD) dadShader = shader;
+  }
+
+  function getShaderByType(charType:CharacterType):PixelMaskBlendShader
+  {
+    if (charType == CharacterType.BF) return bfShader;
+    if (charType == CharacterType.GF) return gfShader;
+    if (charType == CharacterType.DAD) return dadShader;
+    return null;
+  }
+
+  function setMaskFramesByType(charType:CharacterType, frames:Dynamic):Void
+  {
+    if (charType == CharacterType.BF) bfMaskFrames = frames;
+    if (charType == CharacterType.GF) gfMaskFrames = frames;
+    if (charType == CharacterType.DAD) dadMaskFrames = frames;
+  }
+
+  function getMaskFramesByType(charType:CharacterType):Dynamic
+  {
+    if (charType == CharacterType.BF) return bfMaskFrames;
+    if (charType == CharacterType.GF) return gfMaskFrames;
+    if (charType == CharacterType.DAD) return dadMaskFrames;
+    return null;
+  }
+
+  function clamp01(v:Float):Float
+  {
+    if (v < 0) return 0;
+    if (v > 1) return 1;
+    return v;
+  }
+
+  function wrapHueDeg(v:Float):Float
+  {
+    var x:Float = v;
+    while (x > 180) x -= 360;
+    while (x < -180) x += 360;
+    return x;
+  }
+
+  function initEditorValues():Void
+  {
+    editorMaskAlpha = [];
+    editorMaskAlpha.push(maskProps.normalMaskAlpha);
+    editorMaskAlpha.push(maskProps.normalMaskAlpha);
+    editorMaskAlpha.push(maskProps.normalMaskAlpha);
+
+    editorMaskHue = [];
+    editorMaskHue.push(0);
+    editorMaskHue.push(0);
+    editorMaskHue.push(0);
+
+    editorCharHue = [];
+    editorCharHue.push(0);
+    editorCharHue.push(0);
+    editorCharHue.push(0);
+
+    editorCharBrightness = [];
+    editorCharBrightness.push(0);
+    editorCharBrightness.push(0);
+    editorCharBrightness.push(0);
+
+    editorCharSaturation = [];
+    editorCharSaturation.push(0);
+    editorCharSaturation.push(0);
+    editorCharSaturation.push(0);
+
+    editorCharContrast = [];
+    editorCharContrast.push(0);
+    editorCharContrast.push(0);
+    editorCharContrast.push(0);
+  }
+
+  // ---- Runtime tuning values (kept in arrays for quick per-role balancing) ----
+  public function getEditorRoleCount():Int
+  {
+    return 3;
+  }
+
+  public function getEditorRoleName(index:Int):String
+  {
+    if (index == 0) return 'BF';
+    if (index == 1) return 'GF';
+    return 'DAD';
+  }
+
+  public function getEditorMaskAlpha(index:Int):Float
+  {
+    return editorMaskAlpha[index];
+  }
+
+  public function getEditorMaskHue(index:Int):Float
+  {
+    return editorMaskHue[index];
+  }
+
+  public function getEditorCharHue(index:Int):Float
+  {
+    return editorCharHue[index];
+  }
+
+  public function getEditorCharBrightness(index:Int):Float
+  {
+    return editorCharBrightness[index];
+  }
+
+  public function getEditorCharSaturation(index:Int):Float
+  {
+    return editorCharSaturation[index];
+  }
+
+  public function getEditorCharContrast(index:Int):Float
+  {
+    return editorCharContrast[index];
+  }
+
+  public function adjustEditorMaskAlpha(index:Int, delta:Float):Void
+  {
+    editorMaskAlpha[index] = clamp01(editorMaskAlpha[index] + delta);
+  }
+
+  public function adjustEditorMaskHue(index:Int, delta:Float):Void
+  {
+    editorMaskHue[index] = wrapHueDeg(editorMaskHue[index] + delta);
+  }
+
+  public function adjustEditorCharHue(index:Int, delta:Float):Void
+  {
+    editorCharHue[index] = wrapHueDeg(editorCharHue[index] + delta);
+  }
+
+  public function adjustEditorCharBrightness(index:Int, delta:Float):Void
+  {
+    editorCharBrightness[index] += delta;
+  }
+
+  public function adjustEditorCharSaturation(index:Int, delta:Float):Void
+  {
+    editorCharSaturation[index] += delta;
+  }
+
+  public function adjustEditorCharContrast(index:Int, delta:Float):Void
+  {
+    editorCharContrast[index] += delta;
+  }
+
+  function handleRosesSongTransition():Void
+  {
+    var nowRoses:Bool = isRosesSong();
+
+    if (!nowRoses && wasRosesSongLastTick)
+    {
+      clearRosesLook();
+      rosesLookApplied = false;
+    }
+
+    if (nowRoses && !wasRosesSongLastTick)
+    {
+      rosesLookApplied = false;
+    }
+
+    wasRosesSongLastTick = nowRoses;
+  }
+
+  function tryApplyRosesBackgroundLook():Void
+  {
+    if (rosesLookApplied) return;
+    if (!isRosesSong()) return;
+
+    if (rosesBackgroundShader == null)
+    {
+      rosesBackgroundShader = new AdjustColorShader();
+      rosesBackgroundShader.hue = -26;
+      rosesBackgroundShader.brightness = -20;
+      rosesBackgroundShader.contrast = 24;
+      rosesBackgroundShader.saturation = -1;
+    }
+
+    var appliedAny:Bool = false;
+    for (name in ['weebSky', 'weebBackTrees', 'weebStreet', 'weebSchool', 'weebTreesBack'])
+    {
+      var prop = getNamedProp(name);
+      if (prop != null)
+      {
+        prop.shader = rosesBackgroundShader;
+        appliedAny = true;
+      }
+    }
+
+    var sky = getNamedProp('weebSky');
+    if (sky != null)
+    {
+      sky.color = 0xFFB8C9EE;
+      appliedAny = true;
+    }
+
+    if (PlayState.instance != null && PlayState.instance.currentStage != null)
+    {
+      PlayState.instance.currentStage.refresh();
+    }
+    rosesLookApplied = appliedAny;
+  }
+
+  function enforceRosesBackgroundLook():Void
+  {
+    if (!isRosesSong()) return;
+
+    if (rosesBackgroundShader == null)
+    {
+      rosesBackgroundShader = new AdjustColorShader();
+      rosesBackgroundShader.hue = -26;
+      rosesBackgroundShader.brightness = -20;
+      rosesBackgroundShader.contrast = 24;
+      rosesBackgroundShader.saturation = -1;
+    }
+
+    var appliedAny:Bool = false;
+    var changedAny:Bool = false;
+
+    for (name in ['weebSky', 'weebBackTrees', 'weebStreet', 'weebSchool', 'weebTreesBack'])
+    {
+      var prop = getNamedProp(name);
+      if (prop == null) continue;
+
+      appliedAny = true;
+
+      if (prop.shader != rosesBackgroundShader)
+      {
+        prop.shader = rosesBackgroundShader;
+        changedAny = true;
+      }
+
+      var targetColor:Int = 0xFFFFFFFF;
+      if (name == 'weebSky') targetColor = 0xFFB8C9EE;
+      if (prop.color != targetColor)
+      {
+        prop.color = targetColor;
+        changedAny = true;
+      }
+    }
+
+    if (changedAny && PlayState.instance != null && PlayState.instance.currentStage != null)
+    {
+      PlayState.instance.currentStage.refresh();
+    }
+
+    if (appliedAny) rosesLookApplied = true;
+  }
+
+  function clearRosesLook():Void
+  {
+    for (name in ['weebSky', 'weebBackTrees', 'weebStreet', 'weebSchool', 'weebTreesBack'])
+    {
+      var prop = getNamedProp(name);
+      if (prop != null)
+      {
+        prop.shader = null;
+        prop.color = 0xFFFFFFFF;
+      }
+    }
+
+    if (PlayState.instance != null && PlayState.instance.currentStage != null)
+    {
+      PlayState.instance.currentStage.refresh();
+    }
+  }
+
+  function isRosesSong():Bool
+  {
+    if (hasRosesToken(resolveSongIdentityTokens())) return true;
+
+    // Chart Editor playtest can sometimes provide temporary song IDs.
+    // Fallback to cast detection for Roses: senpai-angry / spirit.
+    var dad = getDad();
+    if (dad != null && dad.characterId != null)
+    {
+      var dadId = dad.characterId.toLowerCase();
+      if (StringTools.contains(dadId, 'senpai-angry')) return true;
+      if (StringTools.contains(dadId, 'spirit')) return true;
+    }
+
+    return false;
+  }
+
+  function resolveSongIdentityTokens():Array<String>
+  {
+    var out:Array<String> = [];
+
+    if (PlayState.instance == null) return out;
+
+    var song = PlayState.instance.currentSong;
+    if (song != null)
+    {
+      pushToken(out, song.id);
+      pushToken(out, song.songName);
+    }
+
+    var chart = PlayState.instance.currentChart;
+    if (chart != null)
+    {
+      pushToken(out, chart.songName);
+
+      if (chart.song != null)
+      {
+        pushToken(out, chart.song.id);
+        pushToken(out, chart.song.songName);
+      }
+    }
+
+    return out;
+  }
+
+  function pushToken(out:Array<String>, token:Dynamic):Void
+  {
+    if (token == null) return;
+    var s:String = Std.string(token);
+    if (s == null || s == '') return;
+
+    var lower = s.toLowerCase();
+    if (out.indexOf(lower) == -1) out.push(lower);
+  }
+
+  function hasRosesToken(tokens:Array<String>):Bool
+  {
+    for (token in tokens)
+    {
+      if (token == null || token == '') continue;
+      if (StringTools.contains(token, 'roses')) return true;
+    }
+    return false;
+  }
+}

@@ -1,0 +1,770 @@
+import funkin.Paths;
+import funkin.graphics.shaders.AdjustColorShader;
+import flixel.addons.display.FlxRuntimeShader;
+import flixel.addons.display.FlxBackdrop;
+import flixel.addons.effects.FlxTrail;
+import funkin.play.character.BaseCharacter;
+import funkin.play.character.CharacterType;
+import funkin.play.stage.Stage;
+
+class SchoolEvilIvan4kStage extends Stage
+{
+  function new()
+  {
+    super('schoolEvilIvan4k');
+  }
+
+  static inline var MASK_LIBRARY:String = 'week6';
+  static inline var BF_MASK_PATH:String = 'weeb/ivan4k/evil/masks/ivan4k-pixel';
+  static inline var GF_MASK_PATH:String = 'weeb/ivan4k/evil/masks/darina-speaker-pixel';
+
+  var bfShader:PixelMaskBlendShader;
+  var gfShader:PixelMaskBlendShader;
+  var dadColorShader:AdjustColorShader;
+
+  var bfMaskFrames:Dynamic;
+  var gfMaskFrames:Dynamic;
+
+  // Background dreamy wiggle (schoolEvil-style).
+  var wiggleSky:FlxRuntimeShader = null;
+  var wiggleBackTrees:FlxRuntimeShader = null;
+  var wiggleStreet:FlxRuntimeShader = null;
+  var wiggleTreesBack:FlxRuntimeShader = null;
+  var wiggleMist1:FlxRuntimeShader = null;
+  var mist1:FlxBackdrop;
+  var bgWiggleTime:Float = 0;
+  var trailScanTimer:Float = 0;
+  var weakenedTrails:Array<Dynamic> = [];
+  var dadBaseAlpha:Float = 0.88;
+  var hueFlowValue:Float = 0;
+  var hueFlowStart:Float = 0;
+  var hueFlowTarget:Float = 0;
+  var hueFlowTimer:Float = 0;
+  var hueFlowDuration:Float = 5;
+
+  override function buildStage()
+  {
+    super.buildStage();
+    setAllMaskBypass(false);
+
+    // Slightly weaker than base schoolEvil, but same vibe.
+    wiggleSky = createWiggleFlowShader(2 * 0.45, 4 * 0.25, 0.005);
+    wiggleBackTrees = createWiggleFlowShader(2 * 0.8, 4 * 0.35, 0.010);
+    wiggleStreet = createWiggleFlowShader(2 * 0.85, 4 * 0.45, 0.006);
+    wiggleTreesBack = createWiggleFlowShader(2 * 0.75, 4 * 0.35, 0.006);
+    wiggleMist1 = createWiggleFlowShader(1.5, 3, 0.008);
+
+    applyWiggleToProp('weebSky', wiggleSky);
+    applyWiggleToProp('weebBackTrees', wiggleBackTrees);
+    applyWiggleToProp('weebSchoolStreet', wiggleStreet);
+    applyWiggleToProp('weebTreesBack', wiggleTreesBack);
+    createMistLayers();
+
+    initHueFlow();
+  }
+
+  override function addCharacter(character:BaseCharacter, charType:CharacterType):Void
+  {
+    super.addCharacter(character, charType);
+    character.antialiasing = false;
+
+    // Evil masks are only for Ivan (BF) and Darina (GF).
+    switch (charType)
+    {
+      case CharacterType.BF:
+        applyMaskLayerShader(character, charType, BF_MASK_PATH);
+      case CharacterType.GF:
+        applyMaskLayerShader(character, charType, GF_MASK_PATH);
+      case CharacterType.DAD:
+        applyOpponentShader(character);
+      default:
+    }
+  }
+
+  override function onUpdate(event:UpdateScriptEvent):Void
+  {
+    super.onUpdate(event);
+
+    bgWiggleTime += event.elapsed;
+    updateWiggleTime(wiggleSky);
+    updateWiggleTime(wiggleBackTrees);
+    updateWiggleTime(wiggleStreet);
+    updateWiggleTime(wiggleTreesBack);
+    updateWiggleTime(wiggleMist1);
+
+    // Mist drift.
+    if (mist1 != null) mist1.y = 1390 + (Math.sin(bgWiggleTime * 0.2) * 80);
+
+    // Catch Spirit trail spawned by character script and weaken it hard.
+    trailScanTimer += event.elapsed;
+    if (trailScanTimer >= 0.20)
+    {
+      trailScanTimer = 0;
+      weakenSpiritTrailEffects();
+    }
+
+    updateOpponentPulse(event.elapsed);
+    enforceCharacterShaders();
+    updateAllCharacterFrames();
+  }
+
+  override function onGameOver(event:ScriptEvent):Void
+  {
+    super.onGameOver(event);
+    setAllMaskBypass(true);
+  }
+
+  override function onSongRetry(event:ScriptEvent):Void
+  {
+    super.onSongRetry(event);
+    setAllMaskBypass(false);
+  }
+
+  function onBeatHit(event:SongTimeScriptEvent):Void
+  {
+    super.onBeatHit(event);
+  }
+
+  function onNoteHit(event:HitNoteScriptEvent):Void
+  {
+    super.onNoteHit(event);
+  }
+
+  function applyWiggleToProp(propName:String, wiggle:Dynamic):Void
+  {
+    if (wiggle == null) return;
+    var prop = getNamedProp(propName);
+    if (prop == null) return;
+    prop.shader = wiggle;
+  }
+
+  function createMistLayers():Void
+  {
+    var mistGraphic:Dynamic = null;
+    try
+    {
+      mistGraphic = Paths.image('weeb/ivan4k/evil/mist', MASK_LIBRARY);
+    }
+    catch (e1:Dynamic)
+    {
+    }
+
+    if (mistGraphic == null)
+    {
+      try
+      {
+        mistGraphic = Paths.image('weeb/ivan4k/evil/mist');
+      }
+      catch (e2:Dynamic)
+      {
+      }
+    }
+
+    if (mistGraphic == null) return;
+
+    mist1 = new FlxBackdrop(mistGraphic, 0x01);
+    mist1.setPosition(-760, 1390);
+    mist1.scrollFactor.set(1.1, 1.1);
+    mist1.scale.set(11.0, 11.4);
+    mist1.zIndex = 310;
+    mist1.color = 0xFF5C5C5C;
+    mist1.alpha = 0.27;
+    mist1.velocity.x = 330;
+    mist1.antialiasing = false;
+    mist1.pixelPerfectRender = true;
+    if (wiggleMist1 != null) mist1.shader = wiggleMist1;
+    add(mist1);
+
+    refresh();
+  }
+
+  function createWiggleFlowShader(speed:Float, freq:Float, amp:Float):FlxRuntimeShader
+  {
+    var fragText:String = null;
+
+    try
+    {
+      fragText = Assets.getText(Paths.frag('wiggleColorFlow', MASK_LIBRARY));
+    }
+    catch (e1:Dynamic)
+    {
+    }
+
+    if (fragText == null || fragText == '')
+    {
+      try
+      {
+        fragText = Assets.getText(Paths.frag('wiggleColorFlow'));
+      }
+      catch (e2:Dynamic)
+      {
+      }
+    }
+
+    if (fragText == null || fragText == '') return null;
+
+    var shader = new FlxRuntimeShader(fragText);
+    shader.setInt('effectType', 0); // DREAMY
+    shader.setFloat('uSpeed', speed);
+    shader.setFloat('uFrequency', freq);
+    shader.setFloat('uWaveAmplitude', amp);
+    shader.setFloat('uTime', 0);
+    shader.setFloat('uHue', 0);
+    shader.setFloat('uGlow', 0);
+    return shader;
+  }
+
+  function updateWiggleTime(shader:FlxRuntimeShader):Void
+  {
+    if (shader == null) return;
+    shader.setFloat('uTime', bgWiggleTime);
+  }
+
+  function applyOpponentShader(character:BaseCharacter):Void
+  {
+    if (character == null) return;
+
+    if (dadColorShader == null)
+    {
+      dadColorShader = new AdjustColorShader();
+      dadColorShader.hue = 0;
+      dadColorShader.brightness = 0;
+      dadColorShader.contrast = 0;
+      dadColorShader.saturation = 0;
+    }
+
+    character.alpha = dadBaseAlpha; // 12% transparent
+    character.shader = dadColorShader;
+  }
+
+  function updateOpponentPulse(elapsed:Float):Void
+  {
+    if (dadColorShader == null) return;
+
+    var hueWave:Float = updateHueFlow(elapsed);
+    // Mapping requested:
+    // dad: -22 -> 0
+    // masks (BF/GF): 0 -> -22
+    // background: -16 -> 0
+    var opponentHue:Float = lerpFloat(-22, 0, hueWave);
+    var backgroundHue:Float = lerpFloat(-16, 0, hueWave);
+
+    dadColorShader.hue = opponentHue;
+    dadColorShader.brightness = 2;
+    dadColorShader.contrast = 3;
+    dadColorShader.saturation = 2;
+
+    // Masks track opponent hue 1:1.
+    // At opponent hue 0 -> exact base mask tint (#FF3C6E),
+    // at negative hue -> same negative shift as opponent.
+    applyMaskHueFlow(opponentHue);
+    applyBackgroundHueFlow(backgroundHue);
+    applyBackgroundGlowFlow(0.02);
+  }
+
+  function initHueFlow():Void
+  {
+    hueFlowValue = 0;
+    hueFlowStart = 0;
+    hueFlowTarget = 1;
+    hueFlowTimer = 0;
+    hueFlowDuration = pickHueDuration();
+  }
+
+  function updateHueFlow(elapsed:Float):Float
+  {
+    hueFlowTimer += elapsed;
+
+    var t:Float = hueFlowDuration <= 0 ? 1.0 : (hueFlowTimer / hueFlowDuration);
+    t = clampFloat(t, 0, 1);
+
+    var eased:Float = smoothStep(t);
+    hueFlowValue = lerpFloat(hueFlowStart, hueFlowTarget, eased);
+
+    if (t >= 1)
+    {
+      // Keep cycling for the whole song: 0 -> 1 -> 0 -> 1 ...
+      hueFlowStart = hueFlowTarget;
+      hueFlowTarget = (hueFlowTarget >= 0.5) ? 0 : 1;
+      hueFlowTimer = 0;
+      hueFlowDuration = pickHueDuration();
+    }
+
+    return hueFlowValue;
+  }
+
+  function pickHueDuration():Float
+  {
+    var roll:Int = Std.int(Math.floor(Math.random() * 4));
+    switch (roll)
+    {
+      case 0: return 3;
+      case 1: return 5;
+      case 2: return 7;
+      default: return 9;
+    }
+  }
+
+  function applyMaskHueFlow(hueValue:Float):Void
+  {
+    if (bfShader != null) bfShader.setMaskHue(hueValue);
+    if (gfShader != null) gfShader.setMaskHue(hueValue);
+  }
+
+  function applyBackgroundHueFlow(hueValue:Float):Void
+  {
+    // Directly into shader uniform so hue is visible even with wiggle shader.
+    setWiggleHue(wiggleSky, hueValue);
+    setWiggleHue(wiggleBackTrees, hueValue);
+    setWiggleHue(wiggleStreet, hueValue);
+    setWiggleHue(wiggleTreesBack, hueValue);
+    setWiggleHue(wiggleMist1, hueValue);
+  }
+
+  function setWiggleHue(shader:FlxRuntimeShader, hueValue:Float):Void
+  {
+    if (shader == null) return;
+    shader.setFloat('uHue', hueValue);
+  }
+
+  function applyBackgroundGlowFlow(glowValue:Float):Void
+  {
+    setWiggleGlow(wiggleSky, glowValue);
+    setWiggleGlow(wiggleBackTrees, glowValue);
+    setWiggleGlow(wiggleStreet, glowValue);
+    setWiggleGlow(wiggleTreesBack, glowValue);
+    setWiggleGlow(wiggleMist1, glowValue);
+  }
+
+  function setWiggleGlow(shader:FlxRuntimeShader, glowValue:Float):Void
+  {
+    if (shader == null) return;
+    shader.setFloat('uGlow', clampFloat(glowValue, 0, 0.18));
+  }
+
+  function weakenSpiritTrailEffects():Void
+  {
+    var membersList:Dynamic = members;
+    if (membersList == null) return;
+
+    var count:Int = membersList.length;
+    var idx:Int = 0;
+    while (idx < count)
+    {
+      var obj:Dynamic = membersList[idx];
+      if (obj == null)
+      {
+        idx++;
+        continue;
+      }
+      if (!Std.isOfType(obj, FlxTrail))
+      {
+        idx++;
+        continue;
+      }
+
+      var trail:Dynamic = obj;
+      if (!isSpiritTrail(trail))
+      {
+        idx++;
+        continue;
+      }
+
+      if (weakenedTrails.indexOf(trail) != -1)
+      {
+        idx++;
+        continue;
+      }
+
+      applyWeakTrailSettings(trail);
+      weakenedTrails.push(trail);
+      idx++;
+    }
+  }
+
+  function isSpiritTrail(trail:Dynamic):Bool
+  {
+    if (trail == null) return false;
+
+    var trailTarget:Dynamic = trail.target;
+    if (trailTarget != null)
+    {
+      var idValue:Dynamic = trailTarget.characterId;
+      if (idValue != null)
+      {
+        var idStr:String = Std.string(idValue).toLowerCase();
+        if (idStr == 'spirit') return true;
+      }
+    }
+
+    // Fallback for safety if target type is unavailable.
+    var z:Dynamic = trail.zIndex;
+    return z == 190;
+  }
+
+  function applyWeakTrailSettings(trail:Dynamic):Void
+  {
+    if (trail == null) return;
+
+    // Make updates less frequent so trail is much calmer.
+    trail.delay = 4;
+
+    // Container alpha + per-sprite alpha reduction.
+    trail.alpha = 0.60;
+
+    var sprites:Dynamic = trail.members;
+    if (sprites == null) return;
+
+    var count:Int = sprites.length;
+    var i:Int = 0;
+    while (i < count)
+    {
+      var spr:Dynamic = sprites[i];
+      if (spr == null)
+      {
+        i++;
+        continue;
+      }
+
+      // Keep only first two ghost frames visible.
+      if (i >= 2)
+      {
+        spr.visible = false;
+        spr.exists = false;
+      }
+      else
+      {
+        spr.visible = true;
+        spr.exists = true;
+        spr.alpha = spr.alpha * 0.28;
+      }
+
+      i++;
+    }
+  }
+
+  function applyMaskLayerShader(character:BaseCharacter, charType:CharacterType, maskPath:String):Void
+  {
+    if (character == null || maskPath == null || maskPath == '') return;
+
+    var shader = new PixelMaskBlendShader(MASK_LIBRARY);
+    var maskFrames:Dynamic = loadMaskAtlas(maskPath);
+
+    var maskBitmap:Dynamic = loadMaskBitmap(maskPath);
+    if (maskBitmap != null)
+    {
+      shader.setMaskTexture(maskBitmap);
+      shader.setMaskEnabled(true);
+    }
+    else
+    {
+      shader.setMaskEnabled(false);
+      trace('[schoolEvilIvan4k] mask bitmap not found for ' + maskPath);
+    }
+
+    // Keep original character colors and use mask as a pure second layer.
+    shader.setMaskAlpha(1.0);
+    shader.setMaskHue(0);
+    shader.setMaskBrightness(48);
+    shader.setMaskTint(0xFFFF3C6E);
+
+    // Player + GF look tweak for evil stage.
+    var charHue:Float = 0;
+    var charBrightness:Float = 0;
+    var charContrast:Float = 0;
+    var charSaturation:Float = 0;
+
+    if (charType == CharacterType.BF)
+    {
+      charHue = -14;
+      charBrightness = -39;
+      charContrast = 14;
+      charSaturation = -11;
+    }
+    else if (charType == CharacterType.GF)
+    {
+      charHue = -15;
+      charBrightness = -42;
+      charContrast = 24;
+      charSaturation = -1;
+    }
+
+    shader.setCharacterAdjust(charBrightness, charHue, charContrast, charSaturation);
+
+    character.shader = shader;
+    setShaderByType(charType, shader);
+    setMaskFramesByType(charType, maskFrames);
+
+    updateCharacterFrame(charType);
+  }
+
+  function updateAllCharacterFrames():Void
+  {
+    updateCharacterFrame(CharacterType.BF);
+    updateCharacterFrame(CharacterType.GF);
+  }
+
+  function updateCharacterFrame(charType:CharacterType):Void
+  {
+    var character = getCharacterByType(charType);
+    var shader = getShaderByType(charType);
+    var maskFrames = getMaskFramesByType(charType);
+
+    if (character == null || shader == null) return;
+
+    // During death animations, disable only mask blending.
+    if (isCharacterInDeathAnimation(character))
+    {
+      shader.setMaskEnabled(false);
+      return;
+    }
+
+    if (character.frame == null)
+    {
+      shader.setMaskEnabled(false);
+      return;
+    }
+
+    setShaderFrameBounds(shader, character.frame, true);
+
+    if (maskFrames == null)
+    {
+      shader.setMaskEnabled(false);
+      return;
+    }
+
+    var maskFrame:Dynamic = null;
+    var frameName:String = character.frame.name;
+    if (frameName != null && frameName != '')
+    {
+      try
+      {
+        maskFrame = maskFrames.getByName(frameName);
+      }
+      catch (e:Dynamic)
+      {
+      }
+    }
+
+    if (maskFrame == null)
+    {
+      try
+      {
+        var idx:Int = character.frame.frameIndex;
+        if (idx >= 0 && idx < maskFrames.frames.length)
+        {
+          maskFrame = maskFrames.frames[idx];
+        }
+      }
+      catch (e:Dynamic)
+      {
+      }
+    }
+
+    if (maskFrame == null)
+    {
+      // Fallback keeps alignment when frame names differ.
+      shader.setMaskEnabled(true);
+      setShaderFrameBounds(shader, character.frame, false);
+      return;
+    }
+
+    setShaderFrameBounds(shader, maskFrame, false);
+    shader.setMaskEnabled(true);
+  }
+
+  function isCharacterInDeathAnimation(character:BaseCharacter):Bool
+  {
+    if (character == null) return false;
+
+    var animName:String = null;
+    try
+    {
+      animName = character.getCurrentAnimation();
+    }
+    catch (e:Dynamic)
+    {
+    }
+
+    if (animName == null || animName == '')
+    {
+      try
+      {
+        var curAnim:Dynamic = character.animation.curAnim;
+        if (curAnim != null) animName = curAnim.name;
+      }
+      catch (e:Dynamic)
+      {
+      }
+    }
+
+    if (animName == null || animName == '') return false;
+
+    var lowered = animName.toLowerCase();
+    return lowered.indexOf('death') != -1 || lowered.indexOf('gameover') == 0;
+  }
+
+  function setShaderFrameBounds(shader:PixelMaskBlendShader, frame:Dynamic, isBase:Bool):Void
+  {
+    if (shader == null || frame == null) return;
+
+    try
+    {
+      var uv:Dynamic = Reflect.field(frame, 'uv');
+      if (uv == null) return;
+
+      var l:Float = Reflect.field(uv, 'left');
+      var t:Float = Reflect.field(uv, 'top');
+      var r:Float = Reflect.field(uv, 'right');
+      var b:Float = Reflect.field(uv, 'bottom');
+
+      if (isBase) shader.setBaseFrame(l, t, r, b);
+      else shader.setMaskFrame(l, t, r, b);
+    }
+    catch (e:Dynamic)
+    {
+    }
+  }
+
+  function loadMaskAtlas(maskPath:String):Dynamic
+  {
+    try
+    {
+      return Paths.getSparrowAtlas(maskPath, MASK_LIBRARY);
+    }
+    catch (e1:Dynamic)
+    {
+    }
+
+    try
+    {
+      return Paths.getSparrowAtlas(maskPath);
+    }
+    catch (e2:Dynamic)
+    {
+    }
+
+    return null;
+  }
+
+  function loadMaskBitmap(maskPath:String):Dynamic
+  {
+    try
+    {
+      return Assets.getBitmapData(Paths.image(maskPath, MASK_LIBRARY), false);
+    }
+    catch (e1:Dynamic)
+    {
+    }
+
+    try
+    {
+      return Assets.getBitmapData(Paths.image(maskPath), false);
+    }
+    catch (e2:Dynamic)
+    {
+    }
+
+    return null;
+  }
+
+  function getCharacterByType(charType:CharacterType):BaseCharacter
+  {
+    if (charType == CharacterType.BF) return getBoyfriend();
+    if (charType == CharacterType.GF) return getGirlfriend();
+    return null;
+  }
+
+  function setShaderByType(charType:CharacterType, shader:PixelMaskBlendShader):Void
+  {
+    if (charType == CharacterType.BF) bfShader = shader;
+    if (charType == CharacterType.GF) gfShader = shader;
+  }
+
+  function getShaderByType(charType:CharacterType):PixelMaskBlendShader
+  {
+    if (charType == CharacterType.BF) return bfShader;
+    if (charType == CharacterType.GF) return gfShader;
+    return null;
+  }
+
+  function setMaskFramesByType(charType:CharacterType, frames:Dynamic):Void
+  {
+    if (charType == CharacterType.BF) bfMaskFrames = frames;
+    if (charType == CharacterType.GF) gfMaskFrames = frames;
+  }
+
+  function getMaskFramesByType(charType:CharacterType):Dynamic
+  {
+    if (charType == CharacterType.BF) return bfMaskFrames;
+    if (charType == CharacterType.GF) return gfMaskFrames;
+    return null;
+  }
+
+  function enforceCharacterShaders():Void
+  {
+    var bf = getBoyfriend();
+    if (bf != null && bfShader != null && bf.shader != bfShader) bf.shader = bfShader;
+
+    var gf = getGirlfriend();
+    if (gf != null && gfShader != null && gf.shader != gfShader) gf.shader = gfShader;
+
+    var dad = getDad();
+    if (dad != null && dadColorShader != null)
+    {
+      if (dad.shader != dadColorShader) dad.shader = dadColorShader;
+      dad.alpha = dadBaseAlpha;
+    }
+  }
+
+  function setAllMaskBypass(value:Bool):Void
+  {
+    if (bfShader != null) bfShader.setBypass(value);
+    if (gfShader != null) gfShader.setBypass(value);
+  }
+
+  function clampFloat(v:Float, minV:Float, maxV:Float):Float
+  {
+    if (v < minV) return minV;
+    if (v > maxV) return maxV;
+    return v;
+  }
+
+  function lerpFloat(a:Float, b:Float, t:Float):Float
+  {
+    return a + (b - a) * t;
+  }
+
+  function smoothStep(t:Float):Float
+  {
+    var x:Float = clampFloat(t, 0, 1);
+    return x * x * (3 - 2 * x);
+  }
+
+  function kill()
+  {
+    super.kill();
+    if (mist1 != null) mist1.kill();
+    mist1 = null;
+    wiggleSky = null;
+    wiggleBackTrees = null;
+    wiggleStreet = null;
+    wiggleTreesBack = null;
+    wiggleMist1 = null;
+    bgWiggleTime = 0;
+    weakenedTrails = [];
+    dadColorShader = null;
+    hueFlowValue = 0;
+    hueFlowStart = 0;
+    hueFlowTarget = 0;
+    hueFlowTimer = 0;
+    hueFlowDuration = 5;
+  }
+
+  override function fetchAssetPaths():Array<String>
+  {
+    var results:Array<String> = super.fetchAssetPaths();
+    results.push(Paths.image('weeb/ivan4k/evil/mist', MASK_LIBRARY));
+    return results;
+  }
+}

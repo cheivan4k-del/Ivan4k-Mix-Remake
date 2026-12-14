@@ -1,0 +1,151 @@
+import funkin.modding.module.ScriptedModule;
+import funkin.play.PlayState;
+import flixel.FlxG;
+import funkin.util.TouchUtil;
+
+class Ivan4kOldIconOverride extends ScriptedModule
+{
+  var ivanOldActive:Bool = false;
+  var restoreKeysNextTick:Bool = false;
+
+  public function new()
+  {
+    super('Ivan4kOldIconOverride');
+  }
+
+  override function onUpdate(event):Void
+  {
+    super.onUpdate(event);
+
+    var ps:PlayState = PlayState.instance;
+    if (ps == null)
+    {
+      ivanOldActive = false;
+      restoreKeysNextTick = false;
+      return;
+    }
+
+    if (restoreKeysNextTick)
+    {
+      try { ps.disableKeys = false; } catch (_:Dynamic) {}
+      restoreKeysNextTick = false;
+    }
+
+    if (ps.currentVariation != 'ivan4k')
+    {
+      ivanOldActive = false;
+      return;
+    }
+
+    var icon:Dynamic = ps.iconP1;
+    if (icon == null) return;
+
+    var charId:String = '';
+    try { charId = icon.characterId; } catch (_:Dynamic) { return; }
+    if (charId == null) charId = '';
+
+    var shouldToggle:Bool = false;
+    
+    #if mobile
+    // ТОЛЬКО для мобилок - тап на иконку
+    try { shouldToggle = TouchUtil.justPressed && TouchUtil.overlapsComplex(icon); } catch (_:Dynamic) {}
+    #else
+    // ТОЛЬКО для ПК - клавиша 9
+    try { shouldToggle = FlxG.keys.justPressed.NINE; } catch (_:Dynamic) {}
+    #end
+    
+    if (shouldToggle)
+    {
+      if (ivanOldActive || charId == 'ivan4k-old')
+      {
+        restoreNormalIcon(ps);
+        ivanOldActive = false;
+      }
+      else
+      {
+        forceIcon(icon, 'ivan4k-old');
+        ivanOldActive = true;
+      }
+
+      try { ps.disableKeys = true; } catch (_:Dynamic) {}
+      restoreKeysNextTick = true;
+      return;
+    }
+
+    if (charId == 'ivan4k-old')
+    {
+      ivanOldActive = true;
+      return;
+    }
+
+    if (charId == 'bf-old')
+    {
+      if (ivanOldActive)
+      {
+        restoreNormalIcon(ps);
+        ivanOldActive = false;
+      }
+      else
+      {
+        forceIcon(icon, 'ivan4k-old');
+        ivanOldActive = true;
+      }
+      return;
+    }
+
+    ivanOldActive = false;
+  }
+
+  function restoreNormalIcon(ps:PlayState):Void
+  {
+    try
+    {
+      var bf:Dynamic = null;
+      if (ps.currentStage != null) bf = ps.currentStage.getBoyfriend();
+      if (bf != null)
+      {
+        bf.initHealthIcon(false);
+        return;
+      }
+    }
+    catch (_:Dynamic) {}
+
+    try
+    {
+      var icon:Dynamic = ps.iconP1;
+      if (icon != null)
+      {
+        forceIcon(icon, 'ivan4k');
+      }
+    }
+    catch (_:Dynamic) {}
+  }
+
+  function forceIcon(icon:Dynamic, id:String):Void
+  {
+    if (icon == null || id == null || id == '') return;
+
+    var keepFlipX:Bool = false;
+    try { keepFlipX = icon.flipX; } catch (_:Dynamic) {}
+
+    try
+    {
+      icon.configure({
+        id: id,
+        isPixel: false,
+        scale: 1.0,
+        flipX: keepFlipX
+      });
+      try { icon.flipX = keepFlipX; } catch (_:Dynamic) {}
+      return;
+    }
+    catch (_:Dynamic) {}
+
+    try { icon.characterId = id; } catch (_:Dynamic) {}
+    try { icon.isPixel = false; } catch (_:Dynamic) {}
+    try { icon.loadCharacter(id); } catch (_:Dynamic) {}
+    try { icon.flipX = keepFlipX; } catch (_:Dynamic) {}
+    try { icon.snapToTargetSize(); } catch (_:Dynamic) {}
+    try { icon.updatePosition(); } catch (_:Dynamic) {}
+  }
+}

@@ -1,0 +1,60 @@
+import flixel.FlxG;
+import funkin.play.PlayState;
+import funkin.play.stage.Stage;
+
+class TankmanBattlefieldIvan4kStage extends Stage
+{
+  static inline var MOBILE_BASE_ZOOM:Float = 0.7;
+
+  function new()
+  {
+    super('tankmanBattlefieldIvan4k');
+  }
+
+  function applyMobileBaseZoom():Void
+  {
+    #if !mobile
+    // Desktop: do not touch zoom, use stage JSON cameraZoom as-is.
+    return;
+    #end
+
+    if (PlayState.instance == null) return;
+    var targetZoom:Float = MOBILE_BASE_ZOOM;
+    PlayState.instance.currentCameraZoom = targetZoom;
+    FlxG.camera.zoom = targetZoom;
+  }
+
+  function onCreate(event:ScriptEvent):Void
+  {
+    super.onCreate(event);
+    applyMobileBaseZoom();
+  }
+
+  public override function onCountdownStart(event:CountdownScriptEvent):Void
+  {
+    super.onCountdownStart(event);
+    // Re-apply once before gameplay starts (mobile only).
+    applyMobileBaseZoom();
+  }
+
+  override function onUpdate(event:UpdateScriptEvent):Void
+  {
+    super.onUpdate(event);
+
+    #if mobile
+    if (PlayState.instance == null) return;
+    if (PlayState.instance.isInCutscene) return;
+
+    // Keep mobile zoom from dropping to desktop-tuned values from events/scripts.
+    if (PlayState.instance.currentCameraZoom < MOBILE_BASE_ZOOM)
+    {
+      PlayState.instance.currentCameraZoom = MOBILE_BASE_ZOOM;
+    }
+
+    if (FlxG.camera.zoom < MOBILE_BASE_ZOOM)
+    {
+      FlxG.camera.zoom = MOBILE_BASE_ZOOM;
+    }
+    #end
+  }
+}

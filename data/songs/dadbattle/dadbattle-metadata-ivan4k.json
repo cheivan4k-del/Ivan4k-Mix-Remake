@@ -1,0 +1,27 @@
+{
+  "version": "2.2.4",
+  "songName": "DadBattle (Ivan4k Mix)",
+  "artist": "BwMiron",
+  "charter": "Tarmich",
+  "playData": {
+    "difficulties": ["easy", "normal", "hard"],
+    "characters": {
+      "player": "ivan4k",
+      "girlfriend": "darina-speaker",
+      "opponent": "dad",
+      "instrumental": "ivan4k",
+      "altInstrumentals": []
+    },
+    "stage": "mainStageIvan4k",
+    "noteStyle": "funkin-ivan4k",
+    "ratings": { "easy": 4, "normal": 5, "hard": 6 },
+    "album": "Ivan4kMix2",
+    "previewStart": 0,
+    "previewEnd": 15000
+  },
+  "generatedBy": "Friday Night Funkin'",
+  "timeFormat": "ms",
+  "timeChanges": [
+    { "t": 0, "b": 0, "bpm": 184, "n": 4, "d": 4, "bt": [4, 4, 4, 4] }
+  ]
+}

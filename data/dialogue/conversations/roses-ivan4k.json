@@ -1,0 +1,118 @@
+{
+  "version": "1.0.0",
+  "backdrop": {
+    "type": "solid",
+    "fadeTime": 2,
+    "color": "#BFB3DFD8"
+  },
+  "music": {
+    "asset": "",
+    "fadeTime": 2,
+    "looped": true
+  },
+  "outro": {
+    "type": "fade",
+    "fadeTime": 1
+  },
+  "dialogue": [
+    {
+      "speaker": "senpai-angry",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "Ha! Not bad for an hideous furred freak!"
+      ]
+    },
+    {
+      "speaker": "senpai-angry",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "But this ti-"
+      ]
+    },
+    {
+      "speaker": "darina-pixel",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "Hey, jerk, can you stop yelling?"
+      ]
+    },
+    {
+      "speaker": "darina-pixel",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "I don't think that counts as proper etiquette."
+      ]
+    },
+    {
+      "speaker": "senpai-angry",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "Shut your month."
+      ]
+    },
+    {
+      "speaker": "ivan4k-pixel-scared",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "Please... can't we just leave?"
+      ]
+    },
+    {
+      "speaker": "senpai-angry",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "Not until I show you your place, pussy!"
+      ]
+    },
+    {
+      "speaker": "senpai-angry",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "I demand a rematch. NOW."
+      ]
+    },
+    {
+      "speaker": "ivan4k-pixel-scared",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "I-i dont't think I..."
+      ]
+    },
+    {
+      "speaker": "darina-pixel",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "Cmon, show him, Vanya."
+      ]
+    },
+    {
+      "speaker": "ivan4k-pixel-scared",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "Okay."
+      ]
+    }
+  ]
+}

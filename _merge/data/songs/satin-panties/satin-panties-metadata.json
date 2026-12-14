@@ -1,0 +1,5 @@
+[
+  { "op": "replace", "path": "/playData/characters/altInstrumentals", "value": [] },
+  { "op": "add", "path": "/playData/characters/altInstrumentals/-", "value": "ivan4k" },
+  { "op": "add", "path": "/playData/songVariations/-", "value": "ivan4k" }
+]

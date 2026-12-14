@@ -1,0 +1,986 @@
+import flixel.FlxG;
+import flixel.tweens.FlxTween;
+import flixel.tweens.FlxEase;
+import flixel.util.FlxTimer;
+import flixel.text.FlxText;
+import flixel.text.FlxTextBorderStyle;
+import funkin.audio.FunkinSound;
+import funkin.graphics.FunkinSprite;
+import funkin.play.PlayState;
+import funkin.play.song.Song;
+import funkin.save.Save;
+
+class PicoIvan4kSong extends Song
+{
+  // End cutscene on fixed timeline so key animations always play.
+  static inline var CUTSCENE_END_AT:Float = 7.0;
+
+  var hasPlayedCutscene:Bool = false;
+  var introCutsceneRunning:Bool = false;
+  var cutsceneEnding:Bool = false;
+  var runtimeToken:Int = 0;
+
+  var cutsceneMusic:Null<FunkinSound>;
+  var cutsceneVoice:Null<FunkinSound>;
+  var cutsceneMusicGlobalFallback:Bool = false;
+  var cutsceneEndTimer:Null<FlxTimer>;
+  var didBurpSmile:Bool = false;
+  var didCameraToPlayer:Bool = false;
+  var didSwapToCutsceneBf:Bool = false;
+  var cutsceneSkipped:Bool = false;
+  var canSkipCutscene:Bool = false;
+  var skipText:Null<FlxText>;
+  var skipTextHideTimer:Null<FlxTimer>;
+
+  // Fine tune cutscene overlay placement relative to BF.
+  var cutsceneBfOffsetX:Float = 74;
+  var cutsceneBfOffsetY:Float = 45;
+  var cutsceneBfAnimSpeedMul:Float = 0.94;
+
+  var cutsceneBfOverlay:Null<FunkinSprite>;
+  var cutsceneBfOverlayAttached:Bool = false;
+  var cutsceneBfOverlayHiddenNormalBf:Bool = false;
+  var queueReverseCutsceneBfOnCountdown:Bool = false;
+  var reverseCutsceneBfPlayed:Bool = false;
+
+  public function new()
+  {
+    super('pico', { variation: 'ivan4k' });
+  }
+
+  public override function isSongNew(currentDifficulty:String, currentVariation:String):Bool
+  {
+    if (currentVariation == 'ivan4k')
+    {
+      var beaten:Bool = Save.instance.hasBeatenSong(this.id, null, this.variation);
+      return !beaten;
+    }
+    return false;
+  }
+
+  public override function onCountdownStart(event:CountdownScriptEvent):Void
+  {
+    super.onCountdownStart(event);
+
+    if (PlayState.instance == null) return;
+
+    // После окончания катсцены, проигрываем короткий реверс (первые 5 кадров), затем мгновенно возвращаем нормального BF
+    if (queueReverseCutsceneBfOnCountdown && !reverseCutsceneBfPlayed)
+    {
+      reverseCutsceneBfPlayed = true;
+      queueReverseCutsceneBfOnCountdown = false;
+      playCountdownReverseCutsceneBf();
+    }
+
+    if (introCutsceneRunning || PlayState.instance.isInCutscene)
+    {
+      event.cancel();
+      return;
+    }
+
+    // No cutscene in Chart Editor playtest.
+    if (PlayState.instance.isChartingMode)
+    {
+      hasPlayedCutscene = true;
+      return;
+    }
+
+    if (PlayState.instance.currentVariation == 'ivan4k' && !hasPlayedCutscene)
+    {
+      event.cancel();
+      hasPlayedCutscene = true;
+      startIntroCutscene();
+    }
+  }
+
+  function startIntroCutscene():Void
+  {
+    if (PlayState.instance == null || PlayState.instance.currentStage == null)
+    {
+      try { PlayState.instance.startCountdown(); } catch (_:Dynamic) {}
+      return;
+    }
+
+    runtimeToken++;
+    var localToken:Int = runtimeToken;
+    introCutsceneRunning = true;
+    cutsceneEnding = false;
+    didBurpSmile = false;
+    didCameraToPlayer = false;
+    didSwapToCutsceneBf = false;
+
+    PlayState.instance.disableKeys = false;
+    PlayState.instance.isInCutscene = true;
+    PlayState.instance.mayPauseGame = false;
+    PlayState.instance.camHUD.visible = false;
+    try { PlayState.instance.togglePauseButton(); } catch (_:Dynamic) {}
+
+    var stage = PlayState.instance.currentStage;
+    var dad = stage.getDad();
+    var bf = stage.getBoyfriend();
+
+    // Start camera in the center.
+    var centerX:Float = 0;
+    var centerY:Float = 0;
+    if (dad != null && bf != null)
+    {
+      centerX = (dad.cameraFocusPoint.x + bf.cameraFocusPoint.x) * 0.5;
+      centerY = (dad.cameraFocusPoint.y + bf.cameraFocusPoint.y) * 0.5;
+    }
+    else if (dad != null)
+    {
+      centerX = dad.cameraFocusPoint.x;
+      centerY = dad.cameraFocusPoint.y;
+    }
+    else if (bf != null)
+    {
+      centerX = bf.cameraFocusPoint.x;
+      centerY = bf.cameraFocusPoint.y;
+    }
+
+    try { PlayState.instance.tweenCameraToPosition(centerX, centerY, 0.0); } catch (_:Dynamic) {}
+    try { PlayState.instance.tweenCameraZoom(0.90, 0.0, true, FlxEase.quadInOut); } catch (_:Dynamic) {}
+
+    cutsceneSkipped = false;
+    canSkipCutscene = false;
+    if (skipTextHideTimer != null)
+    {
+      skipTextHideTimer.cancel();
+      skipTextHideTimer = null;
+    }
+    skipText = new FlxText(0, 0, 0, 'Skip [ ' + PlayState.instance.controls.getDialogueNameFromToken("CUTSCENE_ADVANCE", true) + ' ]', 20);
+    skipText.setFormat(Paths.font('vcr.ttf'), 32, 0xFFFFFFFF, "right", FlxTextBorderStyle.OUTLINE, 0xFF000000);
+    skipText.scrollFactor.set();
+    skipText.borderSize = 2;
+    skipText.alpha = 0;
+    skipText.x = FlxG.width - 210;
+    skipText.y = FlxG.height - 50;
+    skipText.cameras = [PlayState.instance.camCutscene];
+    PlayState.instance.add(skipText);
+
+    startCutsceneAudio(localToken);
+
+    // 0:30 ms -> camera to opponent (left side).
+    new FlxTimer().start(0.30, function(_)
+    {
+      if (!isTokenValid(localToken)) return;
+      var dadNow = PlayState.instance.currentStage.getDad();
+      if (dadNow == null) return;
+      try { PlayState.instance.tweenCameraToPosition(dadNow.cameraFocusPoint.x - 160, dadNow.cameraFocusPoint.y, 0.55, FlxEase.sineInOut); } catch (_:Dynamic) {}
+      try { PlayState.instance.tweenCameraZoom(0.95, 0.55, true, FlxEase.sineInOut); } catch (_2:Dynamic) {}
+    });
+
+    // 1:82 -> dad animation burpShit.
+    new FlxTimer().start(1.82, function(_)
+    {
+      if (!isTokenValid(localToken)) return;
+      var dadNow = PlayState.instance.currentStage.getDad();
+      safePlayAnim(dadNow, 'burpShit', 'idle');
+      try { dadNow.holdTimer = 0; } catch (_e2:Dynamic) {}
+    });
+
+    // 2:00 -> girlfriend animation ugh.
+    new FlxTimer().start(2.00, function(_)
+    {
+      if (!isTokenValid(localToken)) return;
+      var gfNow = PlayState.instance.currentStage.getGirlfriend();
+      safePlayAnim(gfNow, 'ugh', 'idle');
+    });
+
+    // 4:42 -> dad animation burpSmile.
+    new FlxTimer().start(4.42, function(_)
+    {
+      if (!isTokenValid(localToken)) return;
+      var dadNow = PlayState.instance.currentStage.getDad();
+      try { dadNow.shouldBop = false; } catch (_e:Dynamic) {}
+      try { dadNow.specialAnim = true; } catch (_e2:Dynamic) {}
+      try { dadNow.holdTimer = 0; } catch (_e3:Dynamic) {}
+
+      playDadBurpSmileCompat(dadNow);
+      // One tiny retry to win against same-beat overrides.
+      new FlxTimer().start(0.03, function(_2)
+      {
+        if (!isTokenValid(localToken)) return;
+        var dadRetry = PlayState.instance.currentStage.getDad();
+        playDadBurpSmileCompat(dadRetry);
+      });
+
+      lockDadForBurpSmile(dadNow, 0.95);
+      didBurpSmile = true;
+    });
+
+    // 5:28 -> swap player to dedicated cutscene sprite (slightly earlier).
+    new FlxTimer().start(5.28, function(_)
+    {
+      if (!isTokenValid(localToken)) return;
+      swapBoyfriendToCutsceneSprite();
+      didSwapToCutsceneBf = true;
+    });
+
+    // 5:14 -> camera to player.
+    new FlxTimer().start(5.14, function(_)
+    {
+      if (!isTokenValid(localToken)) return;
+      var bfNow = PlayState.instance.currentStage.getBoyfriend();
+      if (bfNow == null) return;
+      try { PlayState.instance.tweenCameraToPosition(bfNow.cameraFocusPoint.x + 210, bfNow.cameraFocusPoint.y, 0.70, FlxEase.sineInOut); } catch (_:Dynamic) {}
+      try { PlayState.instance.tweenCameraZoom(0.92, 0.70, true, FlxEase.sineInOut); } catch (_2:Dynamic) {}
+      didCameraToPlayer = true;
+    });
+
+    // Fixed timeline end (after all requested camera/anim beats).
+    cutsceneEndTimer = new FlxTimer();
+    cutsceneEndTimer.start(CUTSCENE_END_AT, function(_)
+    {
+      if (!isTokenValid(localToken)) return;
+      tryEndCutscene();
+    });
+  }
+
+  function startCutsceneAudio(localToken:Int):Void
+  {
+    stopCutsceneAudio();
+    cutsceneMusicGlobalFallback = false;
+
+    // Music (week3/music/cutscene/cutscene-ivan4k.ogg)
+    try { cutsceneMusic = FunkinSound.load(Paths.music("cutscene/cutscene-ivan4k", "week3"), 1.0); } catch (_0:Dynamic) {}
+    if (cutsceneMusic == null)
+    {
+      try { cutsceneMusic = FunkinSound.load(Paths.music("cutscene-ivan4k", "week3"), 1.0); } catch (_1:Dynamic) {}
+    }
+    if (cutsceneMusic != null)
+    {
+      try { cutsceneMusic.play(false); } catch (_:Dynamic) {}
+    }
+    else
+    {
+      try { FlxG.sound.playMusic(Paths.music("cutscene/cutscene-ivan4k", "week3"), 1.0, false); cutsceneMusicGlobalFallback = true; } catch (_2:Dynamic) {}
+      if (!cutsceneMusicGlobalFallback)
+      {
+        try { FlxG.sound.playMusic(Paths.music("cutscene-ivan4k", "week3"), 1.0, false); cutsceneMusicGlobalFallback = true; } catch (_3:Dynamic) {}
+      }
+    }
+
+    // Voice (week3/sounds/cutscene/cutscene-pico-ivan4k.ogg)
+    try { cutsceneVoice = FunkinSound.load(Paths.sound("cutscene/cutscene-pico-ivan4k", "week3"), 1.0, false, false, false, false, function() { tryEndCutscene(); }); } catch (_4:Dynamic) {}
+    if (cutsceneVoice == null)
+    {
+      try { cutsceneVoice = FunkinSound.load(Paths.sound("cutscene-pico-ivan4k", "week3"), 1.0, false, false, false, false, function() { tryEndCutscene(); }); } catch (_5:Dynamic) {}
+    }
+    if (cutsceneVoice != null)
+    {
+      try { cutsceneVoice.play(false); } catch (_:Dynamic) {}
+    }
+  }
+
+  function endCutsceneAndStartSong():Void
+  {
+    if (PlayState.instance == null || cutsceneEnding) return;
+    cutsceneEnding = true;
+
+    stopCutsceneAudio();
+    if (cutsceneEndTimer != null)
+    {
+      cutsceneEndTimer.cancel();
+      cutsceneEndTimer = null;
+    }
+
+    PlayState.instance.camHUD.visible = true;
+    PlayState.instance.disableKeys = false;
+    PlayState.instance.isInCutscene = false;
+    PlayState.instance.mayPauseGame = true;
+    introCutsceneRunning = false;
+    if (skipText != null)
+    {
+      try { PlayState.instance.remove(skipText, true); } catch (_:Dynamic) {}
+      try { skipText.destroy(); } catch (_:Dynamic) {}
+      skipText = null;
+    }
+    try { PlayState.instance.togglePauseButton(true); } catch (_:Dynamic) {}
+
+    // Smooth return before countdown.
+    var targetZoom:Float = 0.65;
+    try
+    {
+      if (PlayState.instance.currentStage != null) targetZoom = PlayState.instance.currentStage.camZoom;
+    }
+    catch (_:Dynamic) {}
+    tweenCameraToGirlfriend(0.30);
+    try { PlayState.instance.tweenCameraZoom(targetZoom, 0.30, true, FlxEase.sineOut); } catch (_:Dynamic) {}
+
+    // Start short reverse at countdown start.
+    queueReverseCutsceneBfOnCountdown = didSwapToCutsceneBf;
+    reverseCutsceneBfPlayed = false;
+
+    new FlxTimer().start(0.30, function(_)
+    {
+      if (PlayState.instance == null) return;
+      playGfCutsceneReverseOutro(function()
+      {
+        resetDadPostCutsceneState();
+        try { PlayState.instance.startCountdown(); } catch (_:Dynamic) {}
+      });
+    });
+  }
+
+  function tweenCameraToGirlfriend(duration:Float):Void
+  {
+    if (PlayState.instance == null || PlayState.instance.currentStage == null) return;
+    if (duration < 0) duration = 0;
+
+    var stage = PlayState.instance.currentStage;
+    var gf = stage.getGirlfriend();
+    if (gf != null)
+    {
+      try
+      {
+        PlayState.instance.tweenCameraToPosition(gf.cameraFocusPoint.x, gf.cameraFocusPoint.y, duration, FlxEase.sineInOut);
+        return;
+      }
+      catch (_:Dynamic) {}
+    }
+
+    // Fallback: center between BF and DAD if GF is unavailable.
+    var dad = stage.getDad();
+    var bf = stage.getBoyfriend();
+    var x:Float = 0;
+    var y:Float = 0;
+
+    if (dad != null && bf != null)
+    {
+      x = (dad.cameraFocusPoint.x + bf.cameraFocusPoint.x) * 0.5;
+      y = (dad.cameraFocusPoint.y + bf.cameraFocusPoint.y) * 0.5;
+    }
+    else if (bf != null)
+    {
+      x = bf.cameraFocusPoint.x;
+      y = bf.cameraFocusPoint.y;
+    }
+    else if (dad != null)
+    {
+      x = dad.cameraFocusPoint.x;
+      y = dad.cameraFocusPoint.y;
+    }
+
+    try { PlayState.instance.tweenCameraToPosition(x, y, duration, FlxEase.sineInOut); } catch (_2:Dynamic) {}
+  }
+
+  function tryEndCutscene():Void
+  {
+    if (PlayState.instance == null || cutsceneEnding) return;
+    // Must pass required storyboard beats first.
+    if (!didBurpSmile || !didCameraToPlayer || !didSwapToCutsceneBf) return;
+
+    endCutsceneAndStartSong();
+  }
+
+  function swapBoyfriendToCutsceneSprite():Void
+  {
+    if (PlayState.instance == null || PlayState.instance.currentStage == null) return;
+    var bf = PlayState.instance.currentStage.getBoyfriend();
+    if (bf == null) return;
+
+    var overlay = ensureCutsceneBfOverlay();
+    if (overlay == null) return;
+
+    syncCutsceneOverlayToBoyfriend();
+    overlay.visible = true;
+    overlay.alpha = bf.alpha;
+
+    try
+    {
+      var cur = overlay.animation != null ? overlay.animation.curAnim : null;
+      if (cur != null)
+      {
+        cur.paused = false;
+        cur.curFrame = 0;
+        if (cur.frameRate > 0) cur.frameRate = Math.max(1, cur.frameRate * cutsceneBfAnimSpeedMul);
+      }
+    }
+    catch (_:Dynamic) {}
+
+    hideNormalBoyfriend();
+  }
+
+  function playCountdownReverseCutsceneBf():Void
+  {
+    if (PlayState.instance == null || PlayState.instance.currentStage == null)
+    {
+      showNormalBoyfriendAndCleanupOverlay();
+      return;
+    }
+
+    var overlay = ensureCutsceneBfOverlay();
+    if (overlay == null)
+    {
+      showNormalBoyfriendAndCleanupOverlay();
+      return;
+    }
+
+    syncCutsceneOverlayToBoyfriend();
+    overlay.visible = true;
+    hideNormalBoyfriend();
+
+    var maxIndex:Int = 6;
+    var frameCount:Int = 0;
+    try
+    {
+      if (overlay.animation != null && overlay.animation.curAnim != null)
+      {
+        frameCount = overlay.animation.curAnim.numFrames;
+      }
+    }
+    catch (_:Dynamic) {}
+
+    if (frameCount > 0) maxIndex = Math.min(6, frameCount - 1);
+    if (maxIndex < 0) maxIndex = 0;
+
+    var stepDelay:Float = 0.035;
+    for (step in 0...(maxIndex + 1))
+    {
+      new FlxTimer().start(stepDelay * step, function(_)
+      {
+        if (PlayState.instance == null || PlayState.instance.currentStage == null) return;
+        syncCutsceneOverlayToBoyfriend();
+        try
+        {
+          var cur = overlay.animation != null ? overlay.animation.curAnim : null;
+          if (cur != null)
+          {
+            cur.paused = true;
+            var frame:Int = maxIndex - step;
+            if (frame < 0) frame = 0;
+            cur.curFrame = frame;
+          }
+        }
+        catch (_e:Dynamic) {}
+      });
+    }
+
+    new FlxTimer().start(stepDelay * (maxIndex + 1) + 0.01, function(_)
+    {
+      showNormalBoyfriendAndCleanupOverlay();
+    });
+  }
+
+  function ensureCutsceneBfOverlay():Null<FunkinSprite>
+  {
+    if (PlayState.instance == null || PlayState.instance.currentStage == null) return null;
+    var stage = PlayState.instance.currentStage;
+    var bf = stage.getBoyfriend();
+    if (bf == null) return null;
+
+    if (cutsceneBfOverlay == null)
+    {
+      var spr = new FunkinSprite(0, 0);
+      try
+      {
+        spr.loadTextureAtlas('characters/ivan4k/default/cutscene/week3/pico', 'shared');
+      }
+      catch (_:Dynamic)
+      {
+        return null;
+      }
+
+      var addedAnim:Bool = false;
+      // New atlas first.
+      try { spr.animation.addBySymbol('cutscene', 'SYM_Pose ugh_000', 24, false); addedAnim = true; } catch (_:Dynamic) {}
+      if (!addedAnim)
+      {
+        try { spr.anim.addBySymbol('cutscene', 'SYM_Pose ugh_000', 24, false); addedAnim = true; } catch (_2:Dynamic) {}
+      }
+      // Fallback for older export names.
+      if (!addedAnim)
+      {
+        try { spr.animation.addByFrameLabel('cutscene', 'Pose ugh', 24, false); addedAnim = true; } catch (_3:Dynamic) {}
+      }
+      if (!addedAnim)
+      {
+        try { spr.animation.addBySymbol('cutscene', 'ugh', 24, false); addedAnim = true; } catch (_4:Dynamic) {}
+      }
+      if (!addedAnim)
+      {
+        try { spr.anim.addBySymbol('cutscene', 'ugh', 24, false); addedAnim = true; } catch (_5:Dynamic) {}
+      }
+
+      if (addedAnim)
+      {
+        try { spr.animation.play('cutscene', true); } catch (_6:Dynamic) {}
+      }
+      else
+      {
+        try { spr.animation.play('', true); } catch (_7:Dynamic) {}
+      }
+
+      spr.antialiasing = bf.antialiasing;
+      spr.visible = false;
+      spr.zIndex = bf.zIndex + 1;
+      cutsceneBfOverlay = spr;
+      cutsceneBfOverlayAttached = false;
+    }
+
+    if (!cutsceneBfOverlayAttached && cutsceneBfOverlay != null)
+    {
+      try
+      {
+        stage.add(cutsceneBfOverlay);
+        stage.refresh();
+        cutsceneBfOverlayAttached = true;
+      }
+      catch (_:Dynamic) {}
+    }
+
+    return cutsceneBfOverlay;
+  }
+
+  function syncCutsceneOverlayToBoyfriend():Void
+  {
+    if (PlayState.instance == null || PlayState.instance.currentStage == null || cutsceneBfOverlay == null) return;
+    var bf = PlayState.instance.currentStage.getBoyfriend();
+    if (bf == null) return;
+
+    cutsceneBfOverlay.x = bf.x + cutsceneBfOffsetX;
+    cutsceneBfOverlay.y = bf.y + cutsceneBfOffsetY;
+    cutsceneBfOverlay.scale.set(bf.scale.x, bf.scale.y);
+    cutsceneBfOverlay.flipX = bf.flipX;
+    cutsceneBfOverlay.flipY = bf.flipY;
+    cutsceneBfOverlay.angle = bf.angle;
+    cutsceneBfOverlay.alpha = bf.alpha;
+    cutsceneBfOverlay.scrollFactor.set(bf.scrollFactor.x, bf.scrollFactor.y);
+    cutsceneBfOverlay.color = bf.color;
+    cutsceneBfOverlay.shader = bf.shader;
+    try
+    {
+      var targetZ = bf.zIndex + 1;
+      if (cutsceneBfOverlay.zIndex != targetZ)
+      {
+        cutsceneBfOverlay.zIndex = targetZ;
+        PlayState.instance.currentStage.refresh();
+      }
+    }
+    catch (_:Dynamic) {}
+  }
+
+  function hideNormalBoyfriend():Void
+  {
+    if (PlayState.instance == null || PlayState.instance.currentStage == null) return;
+    var bf = PlayState.instance.currentStage.getBoyfriend();
+    if (bf == null) return;
+    try { bf.visible = false; } catch (_:Dynamic) {}
+    cutsceneBfOverlayHiddenNormalBf = true;
+  }
+
+  function showNormalBoyfriendAndCleanupOverlay():Void
+  {
+    if (PlayState.instance != null && PlayState.instance.currentStage != null)
+    {
+      var bf = PlayState.instance.currentStage.getBoyfriend();
+      if (bf != null)
+      {
+        try { bf.visible = true; } catch (_:Dynamic) {}
+      }
+
+      if (cutsceneBfOverlay != null)
+      {
+        cutsceneBfOverlay.visible = false;
+      }
+    }
+
+    cutsceneBfOverlayHiddenNormalBf = false;
+  }
+
+  function stopCutsceneAudio():Void
+  {
+    if (cutsceneVoice != null)
+    {
+      try { cutsceneVoice.stop(); } catch (_:Dynamic) {}
+      try { cutsceneVoice.destroy(); } catch (_:Dynamic) {}
+      cutsceneVoice = null;
+    }
+
+    if (cutsceneMusic != null)
+    {
+      try { cutsceneMusic.stop(); } catch (_:Dynamic) {}
+      try { cutsceneMusic.destroy(); } catch (_:Dynamic) {}
+      cutsceneMusic = null;
+    }
+
+    if (cutsceneMusicGlobalFallback)
+    {
+      try { FlxG.sound.music.stop(); } catch (_:Dynamic) {}
+      cutsceneMusicGlobalFallback = false;
+    }
+  }
+
+  function safePlayAnim(ch:Dynamic, preferred:String, fallback:String):Void
+  {
+    if (ch == null) return;
+    try
+    {
+      if (ch.hasAnimation(preferred))
+      {
+        ch.playAnimation(preferred, true, true);
+        return;
+      }
+    }
+    catch (_:Dynamic) {}
+
+    try
+    {
+      if (ch.hasAnimation(fallback))
+      {
+        ch.playAnimation(fallback, true, true);
+      }
+    }
+    catch (_2:Dynamic) {}
+  }
+
+  function playDadBurpSmileCompat(ch:Dynamic):Void
+  {
+    if (ch == null) return;
+
+    // Prefer long variant so it is clearly visible.
+    try
+    {
+      ch.playAnimation('burpSmileLong', true, true);
+      return;
+    }
+    catch (_1:Dynamic) {}
+
+    try
+    {
+      ch.playAnimation('burpSmile', true, true);
+      return;
+    }
+    catch (_:Dynamic) {}
+
+    // Fallbacks.
+    try
+    {
+      if (ch.animation != null)
+      {
+        ch.animation.play('burpSmileLong', true);
+        return;
+      }
+    }
+    catch (_22:Dynamic) {}
+
+    try
+    {
+      if (ch.animation != null)
+      {
+        ch.animation.play('burpSmile', true);
+        return;
+      }
+    }
+    catch (_2:Dynamic) {}
+
+    // Extra fallback for case mismatches.
+    try
+    {
+      ch.playAnimation('burpsmile', true, true);
+      return;
+    }
+    catch (_3:Dynamic) {}
+
+    try
+    {
+      if (ch.animation != null)
+      {
+        ch.animation.play('burpsmile', true);
+        return;
+      }
+    }
+    catch (_4:Dynamic) {}
+
+    safePlayAnim(ch, 'idle', 'idle');
+  }
+
+  function lockDadForBurpSmile(ch:Dynamic, duration:Float):Void
+  {
+    if (ch == null) return;
+    if (duration <= 0) duration = 0.6;
+    try { ch.shouldBop = false; } catch (_:Dynamic) {}
+    new FlxTimer().start(duration, function(_)
+    {
+      if (ch == null) return;
+      try { ch.shouldBop = false; } catch (_2:Dynamic) {}
+      try { ch.specialAnim = false; } catch (_22:Dynamic) {}
+      try { ch.holdTimer = 0; } catch (_23:Dynamic) {}
+      var cur:String = '';
+      var finished:Bool = false;
+      try { cur = ch.getCurrentAnimation(); } catch (_3:Dynamic) {}
+      try { finished = ch.isAnimationFinished(); } catch (_4:Dynamic) {}
+      if (finished && (cur == 'burpSmile' || cur == 'burpsmile'))
+      {
+        safePlayAnim(ch, 'idle', 'idle');
+      }
+    });
+  }
+
+  function playGfCutsceneReverseOutro(onDone:Void->Void):Void
+  {
+    if (PlayState.instance == null || PlayState.instance.currentStage == null)
+    {
+      if (onDone != null) onDone();
+      return;
+    }
+
+    var gf = PlayState.instance.currentStage.getGirlfriend();
+    if (gf == null)
+    {
+      if (onDone != null) onDone();
+      return;
+    }
+
+    // Ensure the expected animation is active first.
+    safePlayAnim(gf, 'ugh', 'idle');
+
+    var maxFrame:Int = 2;
+    try
+    {
+      if (gf.animation != null && gf.animation.curAnim != null)
+      {
+        var num:Int = gf.animation.curAnim.numFrames;
+        if (num > 0) maxFrame = Math.min(2, num - 1);
+      }
+    }
+    catch (_:Dynamic) {}
+
+    if (maxFrame < 0) maxFrame = 0;
+
+    var stepDelay:Float = 0.045;
+    for (step in 0...(maxFrame + 1))
+    {
+      new FlxTimer().start(stepDelay * step, function(_)
+      {
+        if (PlayState.instance == null || PlayState.instance.currentStage == null) return;
+        var gfNow = PlayState.instance.currentStage.getGirlfriend();
+        if (gfNow == null) return;
+        try
+        {
+          if (gfNow.animation != null && gfNow.animation.curAnim != null)
+          {
+            gfNow.animation.curAnim.paused = true;
+            var frame:Int = maxFrame - step;
+            if (frame < 0) frame = 0;
+            gfNow.animation.curAnim.curFrame = frame;
+          }
+        }
+        catch (_e:Dynamic) {}
+      });
+    }
+
+    new FlxTimer().start(stepDelay * (maxFrame + 1) + 0.01, function(_)
+    {
+      if (PlayState.instance != null && PlayState.instance.currentStage != null)
+      {
+        var gfNow = PlayState.instance.currentStage.getGirlfriend();
+        if (gfNow != null)
+        {
+          try
+          {
+            if (gfNow.animation != null && gfNow.animation.curAnim != null)
+            {
+              gfNow.animation.curAnim.paused = false;
+            }
+          }
+          catch (_e2:Dynamic) {}
+        }
+      }
+      if (onDone != null) onDone();
+    });
+  }
+
+  function resetDadPostCutsceneState():Void
+  {
+    if (PlayState.instance == null || PlayState.instance.currentStage == null) return;
+    var dad = PlayState.instance.currentStage.getDad();
+    if (dad == null) return;
+
+    try { dad.shouldBop = false; } catch (_:Dynamic) {}
+    try { dad.specialAnim = false; } catch (_2:Dynamic) {}
+    try { dad.holdTimer = 0; } catch (_3:Dynamic) {}
+    safePlayAnim(dad, 'idle', 'idle');
+  }
+
+  function isTokenValid(localToken:Int):Bool
+  {
+    if (localToken != runtimeToken) return false;
+    if (PlayState.instance == null || PlayState.instance.currentStage == null) return false;
+    return true;
+  }
+
+  function skipCutscene():Void
+  {
+    if (!introCutsceneRunning || cutsceneSkipped) return;
+    cutsceneSkipped = true;
+    canSkipCutscene = false;
+    if (skipTextHideTimer != null)
+    {
+      skipTextHideTimer.cancel();
+      skipTextHideTimer = null;
+    }
+    runtimeToken++;
+    introCutsceneRunning = false;
+    cutsceneEnding = true;
+
+    if (PlayState.instance == null) return;
+
+    try { PlayState.instance.camCutscene.fade(0xFF000000, 0.4, false, null, true); } catch (_:Dynamic) {}
+    if (cutsceneMusic != null) try { cutsceneMusic.fadeOut(0.4, 0); } catch (_:Dynamic) {}
+    if (cutsceneMusicGlobalFallback && FlxG.sound.music != null) try { FlxG.sound.music.fadeOut(0.4, 0); } catch (_:Dynamic) {}
+
+    new FlxTimer().start(0.4, function(_)
+    {
+      if (PlayState.instance == null) return;
+
+      try { PlayState.instance.camCutscene.fade(0xFF000000, 0.4, true, null, true); } catch (_:Dynamic) {}
+
+      stopCutsceneAudio();
+      if (cutsceneEndTimer != null)
+      {
+        cutsceneEndTimer.cancel();
+        cutsceneEndTimer = null;
+      }
+
+      PlayState.instance.isInCutscene = false;
+      PlayState.instance.disableKeys = false;
+      PlayState.instance.camHUD.visible = true;
+      PlayState.instance.mayPauseGame = true;
+      queueReverseCutsceneBfOnCountdown = false;
+      reverseCutsceneBfPlayed = false;
+
+      if (skipText != null)
+      {
+        try { PlayState.instance.remove(skipText, true); } catch (_:Dynamic) {}
+        try { skipText.destroy(); } catch (_:Dynamic) {}
+        skipText = null;
+      }
+
+      showNormalBoyfriendAndCleanupOverlay();
+      cleanupCutsceneBfOverlay();
+      resetDadPostCutsceneState();
+
+      try { PlayState.instance.togglePauseButton(true); } catch (_:Dynamic) {}
+
+      var targetZoom:Float = 0.65;
+      try { if (PlayState.instance.currentStage != null) targetZoom = PlayState.instance.currentStage.camZoom; } catch (_:Dynamic) {}
+      try { PlayState.instance.tweenCameraZoom(targetZoom, 0.3, true); } catch (_:Dynamic) {}
+
+      PlayState.instance.startCountdown();
+    });
+  }
+
+  public override function onSongRetry(event:Dynamic):Void
+  {
+    super.onSongRetry(event);
+    runtimeToken++;
+    cutsceneEnding = false;
+    introCutsceneRunning = false;
+    stopCutsceneAudio();
+    if (cutsceneEndTimer != null)
+    {
+      cutsceneEndTimer.cancel();
+      cutsceneEndTimer = null;
+    }
+    queueReverseCutsceneBfOnCountdown = false;
+    reverseCutsceneBfPlayed = false;
+    resetDadPostCutsceneState();
+    cleanupCutsceneBfOverlay();
+    cutsceneSkipped = false;
+    canSkipCutscene = false;
+    if (skipText != null) { try { PlayState.instance.remove(skipText, true); } catch (_:Dynamic) {} try { skipText.destroy(); } catch (_:Dynamic) {} skipText = null; }
+  }
+
+  public override function onUpdate(event:UpdateScriptEvent):Void
+  {
+    super.onUpdate(event);
+
+    if (cutsceneBfOverlay != null && cutsceneBfOverlay.visible)
+    {
+      syncCutsceneOverlayToBoyfriend();
+    }
+
+    if (!cutsceneSkipped && PlayState.instance.controls != null && PlayState.instance.controls.CUTSCENE_ADVANCE)
+    {
+      if (!canSkipCutscene)
+      {
+        if (skipText != null)
+        {
+          FlxTween.tween(skipText, {alpha: 1}, 0.5, {ease: FlxEase.quadOut});
+          new FlxTimer().start(0.5, function(_) { canSkipCutscene = true; });
+
+          // Auto-hide the hint after 5s if the player never confirmed the skip.
+          if (skipTextHideTimer != null) skipTextHideTimer.cancel();
+          skipTextHideTimer = new FlxTimer().start(5, function(_)
+          {
+            skipTextHideTimer = null;
+            if (!cutsceneSkipped && canSkipCutscene)
+            {
+              canSkipCutscene = false;
+              if (skipText != null)
+              {
+                try { FlxTween.cancelTweensOf(skipText); } catch (_:Dynamic) {}
+                try { FlxTween.tween(skipText, {alpha: 0}, 0.5, {ease: FlxEase.quadOut}); } catch (_:Dynamic) {}
+              }
+            }
+          });
+        }
+      }
+    }
+    if (PlayState.instance.controls != null && PlayState.instance.controls.CUTSCENE_ADVANCE && canSkipCutscene && !cutsceneSkipped)
+    {
+      skipCutscene();
+    }
+  }
+
+  public override function onCreate(event:ScriptEvent):Void
+  {
+    super.onCreate(event);
+    
+    // Preload cutscene audio assets to avoid runtime lag and desync on weaker devices
+    try { Paths.music("cutscene/cutscene-ivan4k", "week3"); } catch (_:Dynamic) {}
+    try { Paths.sound("cutscene/cutscene-pico-ivan4k", "week3"); } catch (_:Dynamic) {}
+
+    hasPlayedCutscene = false;
+    introCutsceneRunning = false;
+    cutsceneEnding = false;
+    queueReverseCutsceneBfOnCountdown = false;
+    reverseCutsceneBfPlayed = false;
+    didSwapToCutsceneBf = false;
+    cleanupCutsceneBfOverlay();
+    cutsceneSkipped = false;
+    canSkipCutscene = false;
+    if (skipText != null) { try { PlayState.instance.remove(skipText, true); } catch (_:Dynamic) {} try { skipText.destroy(); } catch (_:Dynamic) {} skipText = null; }
+  }
+
+  public override function onSongEnd(event:CountdownScriptEvent):Void
+  {
+    super.onSongEnd(event);
+    hasPlayedCutscene = false;
+    introCutsceneRunning = false;
+    cutsceneEnding = false;
+    queueReverseCutsceneBfOnCountdown = false;
+    reverseCutsceneBfPlayed = false;
+  }
+
+  function cleanupCutsceneBfOverlay():Void
+  {
+    showNormalBoyfriendAndCleanupOverlay();
+
+    if (cutsceneBfOverlay != null)
+    {
+      if (PlayState.instance != null && PlayState.instance.currentStage != null)
+      {
+        try { PlayState.instance.currentStage.remove(cutsceneBfOverlay, true); } catch (_:Dynamic) {}
+      }
+      try { cutsceneBfOverlay.destroy(); } catch (_:Dynamic) {}
+    }
+
+    cutsceneBfOverlay = null;
+    cutsceneBfOverlayAttached = false;
+    cutsceneBfOverlayHiddenNormalBf = false;
+  }
+
+}

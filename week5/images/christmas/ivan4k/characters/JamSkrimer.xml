@@ -1,0 +1,19 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="JamSkrimer.png">
+	<!-- Created with Adobe Animate version 23.0.0.407 -->
+	<!-- http://www.adobe.com/products/animate.html -->
+	<SubTexture name="idle JamSkrimer0000" x="0" y="0" width="240" height="375" frameX="0" frameY="-7" frameWidth="240" frameHeight="382"/>
+	<SubTexture name="idle JamSkrimer0001" x="0" y="0" width="240" height="375" frameX="0" frameY="-7" frameWidth="240" frameHeight="382"/>
+	<SubTexture name="idle JamSkrimer0002" x="240" y="0" width="238" height="379" frameX="-1" frameY="-3" frameWidth="240" frameHeight="382"/>
+	<SubTexture name="idle JamSkrimer0003" x="240" y="0" width="238" height="379" frameX="-1" frameY="-3" frameWidth="240" frameHeight="382"/>
+	<SubTexture name="idle JamSkrimer0004" x="478" y="0" width="236" height="381" frameX="-2" frameY="-1" frameWidth="240" frameHeight="382"/>
+	<SubTexture name="idle JamSkrimer0005" x="478" y="0" width="236" height="381" frameX="-2" frameY="-1" frameWidth="240" frameHeight="382"/>
+	<SubTexture name="idle JamSkrimer0006" x="0" y="381" width="236" height="382" frameX="-2" frameY="0" frameWidth="240" frameHeight="382"/>
+	<SubTexture name="idle JamSkrimer0007" x="0" y="381" width="236" height="382" frameX="-2" frameY="0" frameWidth="240" frameHeight="382"/>
+	<SubTexture name="idle JamSkrimer0008" x="0" y="381" width="236" height="382" frameX="-2" frameY="0" frameWidth="240" frameHeight="382"/>
+	<SubTexture name="idle JamSkrimer0009" x="0" y="381" width="236" height="382" frameX="-2" frameY="0" frameWidth="240" frameHeight="382"/>
+	<SubTexture name="idle JamSkrimer0010" x="0" y="381" width="236" height="382" frameX="-2" frameY="0" frameWidth="240" frameHeight="382"/>
+	<SubTexture name="idle JamSkrimer0011" x="0" y="381" width="236" height="382" frameX="-2" frameY="0" frameWidth="240" frameHeight="382"/>
+	<SubTexture name="idle JamSkrimer0012" x="0" y="381" width="236" height="382" frameX="-2" frameY="0" frameWidth="240" frameHeight="382"/>
+	<SubTexture name="idle JamSkrimer0013" x="0" y="381" width="236" height="382" frameX="-2" frameY="0" frameWidth="240" frameHeight="382"/>
+</TextureAtlas>

@@ -1,0 +1,246 @@
+import funkin.play.stage.Stage;
+import flixel.addons.display.FlxBackdrop;
+import flixel.FlxG;
+import funkin.graphics.shaders.AdjustColorShader;
+import funkin.graphics.shaders.DropShadowShader;
+import funkin.play.character.CharacterType;
+import funkin.play.PlayState;
+
+class phillyStreetsIvan4kStage extends Stage
+{
+  var mistBack:FlxBackdrop;
+  var mistMid:FlxBackdrop;
+  var mistFront:FlxBackdrop;
+  var skyGrade:AdjustColorShader;
+  var bgGrade:AdjustColorShader;
+  var fgGrade:AdjustColorShader;
+  var spraycanGrade:AdjustColorShader;
+  var mistGrade:AdjustColorShader;
+
+  function new()
+  {
+    super('phillyStreetsIvan4k');
+  }
+
+  override function onCreate(event:ScriptEvent):Void
+  {
+    super.onCreate(event);
+    applyBackgroundGrade();
+  }
+
+  override function onSongRetry(event:ScriptEvent):Void
+  {
+    super.onSongRetry(event);
+    applyBackgroundGrade();
+  }
+
+  public function onGameOver(event)
+  {
+    super.onGameOver(event);
+    // Keep DAD/GF shader intact. Only BF needs cleanup for game over flow.
+    if (getBoyfriend() != null) getBoyfriend().shader = null;
+  }
+
+  override function addCharacter(character, charType)
+  {
+    super.addCharacter(character, charType);
+    if (character == null) return;
+
+    var rim = new DropShadowShader();
+    switch (charType)
+    {
+      case CharacterType.BF:
+        rim.color = 0xFF916944;
+        rim.angle = -250;
+        rim.setAdjustColor(-21, -47, 34, -24);
+      case CharacterType.GF:
+        rim.color = 0xFF916944;
+        rim.angle = -290;
+        rim.setAdjustColor(-27, -22, 38, -5);
+      case CharacterType.DAD:
+        rim.color = 0xFF916944;
+        rim.angle = -305;
+        rim.setAdjustColor(-45, -35, 28, -31);
+      default:
+        rim.color = 0xFF916944;
+        rim.angle = -250;
+        rim.setAdjustColor(-27, -22, 38, -5);
+    }
+
+    rim.attachedSprite = character;
+    character.shader = rim;
+  }
+
+  override function onUpdate(event:UpdateScriptEvent):Void
+  {
+    super.onUpdate(event);
+    updateRimFrame(getBoyfriend());
+    updateRimFrame(getDad());
+    updateRimFrame(getGirlfriend());
+  }
+
+  function updateRimFrame(ch:Dynamic):Void
+  {
+    if (ch == null) return;
+    try
+    {
+      if (ch.shader != null) ch.shader.updateFrameInfo(ch.frame);
+    }
+    catch (_:Dynamic) {}
+  }
+
+  override function buildStage()
+  {
+    super.buildStage();
+    ensureBackgroundGrade();
+
+    var isTwoHot:Bool = false;
+    try
+    {
+      isTwoHot = (PlayState.instance != null
+        && PlayState.instance.currentSong != null
+        && PlayState.instance.currentSong.id != null
+        && PlayState.instance.currentSong.id.toLowerCase() == "2hot");
+    }
+    catch (_:Dynamic) {}
+
+    mistBack = new FlxBackdrop(Paths.image('phillyStreets/ivan4k/mistBack'), 0x01);
+    mistBack.setPosition(-8522.34500000016, -50);
+    mistBack.scale.set(1.1, 1.1);
+    mistBack.alpha = 0.6;
+    mistBack.scrollFactor.set(0.9, 0.9);
+    mistBack.velocity.x = -35;
+    mistBack.velocity.y = 0;
+    mistBack.flipX = false;
+    mistBack.flipY = false;
+    mistBack.color = 0xFF5c5c5c;
+    if (isTwoHot)
+    {
+      mistBack.alpha = 0.74;
+      mistBack.color = 0xFF5c5c5c;
+    }
+    mistBack.zIndex = 900;
+    mistBack.blend = 0;
+    add(mistBack);
+
+    mistMid = new FlxBackdrop(Paths.image('phillyStreets/ivan4k/mistMid'), 0x01);
+    mistMid.setPosition(9856.41999999979, 392);
+    mistMid.scale.set(0.8, 0.8);
+    mistMid.alpha = 0.33;
+    mistMid.scrollFactor.set(1.0, 1.0);
+    mistMid.velocity.x = 61;
+    mistMid.velocity.y = 0;
+    mistMid.flipX = false;
+    mistMid.flipY = false;
+    mistMid.color = 0xFF5c5c5c;
+    if (isTwoHot)
+    {
+      mistMid.alpha = 0.8;
+      mistMid.color = 0xFF5c5c5c;
+    }
+    mistMid.zIndex = 950;
+    mistMid.blend = 0;
+    add(mistMid);
+
+    mistFront = new FlxBackdrop(Paths.image('phillyStreets/ivan4k/mistFront'), 0x01);
+    mistFront.setPosition(6000, -180);
+    mistFront.scale.set(0.73, 0.73);
+    mistFront.alpha = 0.68;
+    mistFront.scrollFactor.set(1.08, 1.08);
+    mistFront.velocity.x = 0;
+    mistFront.velocity.y = 0;
+    mistFront.flipX = true;
+    mistFront.flipY = true;
+    mistFront.color = 0xFF5c5c5c;
+    if (isTwoHot)
+    {
+      mistFront.alpha = 0.82;
+      mistFront.color = 0xFF5c5c5c;
+    }
+    mistFront.zIndex = 169;
+    mistFront.blend = 0;
+    add(mistFront);
+
+    applyMistGrade();
+    applyBackgroundGrade();
+    refresh();
+  }
+
+  function ensureBackgroundGrade():Void
+  {
+    if (skyGrade != null) return;
+
+    skyGrade = new AdjustColorShader();
+    skyGrade.brightness = -48;
+    skyGrade.hue = -30;
+    skyGrade.contrast = 36;
+    skyGrade.saturation = -18;
+
+    bgGrade = new AdjustColorShader();
+    bgGrade.brightness = -36;
+    bgGrade.hue = -26;
+    bgGrade.contrast = 30;
+    bgGrade.saturation = -14;
+
+    fgGrade = new AdjustColorShader();
+    fgGrade.brightness = -28;
+    fgGrade.hue = -24;
+    fgGrade.contrast = 28;
+    fgGrade.saturation = -12;
+
+    spraycanGrade = new AdjustColorShader();
+    spraycanGrade.brightness = -32;
+    spraycanGrade.hue = -28;
+    spraycanGrade.contrast = 36;
+    spraycanGrade.saturation = -14;
+
+    mistGrade = new AdjustColorShader();
+    mistGrade.brightness = -6;
+    mistGrade.hue = -10;
+    mistGrade.contrast = 36;
+    mistGrade.saturation = 8;
+  }
+
+  function applyMistGrade():Void
+  {
+    ensureBackgroundGrade();
+    if (mistBack != null) mistBack.shader = mistGrade;
+    if (mistMid != null) mistMid.shader = mistGrade;
+    if (mistFront != null) mistFront.shader = mistGrade;
+  }
+
+  function applyBackgroundGrade():Void
+  {
+    ensureBackgroundGrade();
+
+    var sky = getNamedProp('skybox');
+    if (sky != null) sky.shader = skyGrade;
+
+    var city = getNamedProp('city2');
+    if (city != null) city.shader = bgGrade;
+
+    var train = getNamedProp('train');
+    if (train != null) train.shader = bgGrade;
+
+    var trackFar = getNamedProp('track2');
+    if (trackFar != null) trackFar.shader = bgGrade;
+
+    var track = getNamedProp('track');
+    if (track != null) track.shader = bgGrade;
+
+    var car = getNamedProp('bg_car');
+    if (car != null) car.shader = bgGrade;
+
+    var smoke = getNamedProp('smoke');
+    if (smoke != null) smoke.shader = bgGrade;
+
+    var foreground = getNamedProp('foreground');
+    if (foreground != null)
+    {
+      foreground.shader = fgGrade;
+    }
+
+    var spraycanPile = getNamedProp('spraycanPile');
+    if (spraycanPile != null) spraycanPile.shader = spraycanGrade;
+  }
+}

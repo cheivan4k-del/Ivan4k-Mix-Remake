@@ -1,0 +1,33 @@
+import funkin.play.character.MultiAnimateAtlasCharacter;
+import funkin.play.character.CharacterType;
+import funkin.play.PlayState;
+
+class TankmanIvan4kCharacter extends MultiAnimateAtlasCharacter
+{
+  function new()
+  {
+    super('tankman-ivan4k');
+  }
+
+  function onNoteHit(event:HitNoteScriptEvent)
+  {
+    super.onNoteHit(event);
+
+    // Override the hit note animation.
+    switch (event.note.kind)
+    {
+      case "ugh":
+        holdTimer = 0;
+        this.playAnimation('ugh', true, true);
+        return;
+      case "ugh-alt":
+        holdTimer = 0;
+        this.playAnimation('ugh-alt', true, true);
+        return;
+      case "hehPrettyGood":
+        holdTimer = 0;
+        this.playAnimation('hehPrettyGood', true, true);
+        return;
+    }
+  }
+}

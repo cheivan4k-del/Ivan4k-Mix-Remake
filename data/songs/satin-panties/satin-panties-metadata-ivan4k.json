@@ -1,0 +1,25 @@
+{
+  "version": "2.2.4",
+  "songName": "Satin Panties (Ivan4k Mix)",
+  "artist": "JamSkrimer",
+  "charter": "Tarmich + Ivan4k",
+  "timeFormat": "ms",
+  "timeChanges": [{ "t": 0, "bpm": 110, "n": 4, "d": 4, "bt": [4, 4, 4, 4] }],
+  "playData": {
+    "difficulties": ["easy", "normal", "hard"],
+    "characters": {
+      "player": "ivan4k-car",
+      "girlfriend": "darina-speaker-car",
+      "opponent": "mom-car",
+      "instrumental": "ivan4k",
+      "altInstrumentals": []
+    },
+    "stage": "limoRideIvan4k",
+    "noteStyle": "funkin-ivan4k",
+    "ratings": { "easy": 1, "normal": 2, "hard": 2 },
+    "album": "Ivan4kMix2",
+    "previewStart": 0,
+    "previewEnd": 15000
+  },
+  "generatedBy": "Friday Night Funkin'"
+}

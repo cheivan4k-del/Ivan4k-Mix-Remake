@@ -1,0 +1,112 @@
+{
+  "version": "1.0.0",
+  "backdrop": {
+    "type": "solid",
+    "fadeTime": 2,
+    "color": "#BFB3DFD8"
+  },
+  "music": {
+    "asset": "LunchboxScary",
+    "fadeTime": 2,
+    "looped": true
+  },
+  "outro": {
+    "type": "fade",
+    "fadeTime": 1
+  },
+  "dialogue": [
+    {
+      "speaker": "spirit",
+      "speakerAnimation": "talk",
+      "box": "thorns-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "Direct contact with real humans, after being trapped in here for so long..."
+      ]
+    },
+    {
+      "speaker": "spirit",
+      "speakerAnimation": "talk",
+      "box": "thorns-ivan4k-en",
+      "boxAnimation": "idle",
+      "text": [
+        "I'm sorry. I need to take someone's place."
+      ]
+    },
+    {
+      "speaker": "spirit",
+      "speakerAnimation": "talk",
+      "box": "thorns-ivan4k-en",
+      "boxAnimation": "idle",
+      "text": [
+        "To make HIM pay for what he's done to me and all the others..."
+      ]
+    },
+    {
+      "speaker": "ivan4k-pixel-fear",
+      "speakerAnimation": "talk",
+      "box": "thorns-ivan4k-en",
+      "boxAnimation": "idle",
+      "text": [
+        "..."
+      ],
+      "speed": 1
+    },
+    {
+      "speaker": "darina-pixel-scared",
+      "speakerAnimation": "talk",
+      "box": "thorns-ivan4k-en",
+      "boxAnimation": "idle",
+      "text": [
+        "..."
+      ],
+      "speed": 1
+    },
+    {
+      "speaker": "spirit",
+      "speakerAnimation": "talk",
+      "box": "thorns-ivan4k-en",
+      "boxAnimation": "idle",
+      "text": [
+        "You don't mind your bodies being borrowed right?"
+      ]
+    },
+    {
+      "speaker": "spirit",
+      "speakerAnimation": "talk",
+      "box": "thorns-ivan4k-en",
+      "boxAnimation": "idle",
+      "text": [
+        "One battle and I'll be free."
+      ]
+    },
+    {
+      "speaker": "darina-pixel-scared",
+      "speakerAnimation": "talk",
+      "box": "thorns-ivan4k-en",
+      "boxAnimation": "idle",
+      "text": [
+        "Vanya, don't submit to it!"
+      ]
+    },
+    {
+      "speaker": "ivan4k-pixel-fear",
+      "speakerAnimation": "talk",
+      "box": "thorns-ivan4k-en",
+      "boxAnimation": "idle",
+      "text": [
+        "..."
+      ],
+      "speed": 1
+    },
+    {
+      "speaker": "ivan4k-pixel-scared",
+      "speakerAnimation": "talk",
+      "box": "thorns-ivan4k-en",
+      "boxAnimation": "idle",
+      "text": [
+        "Okay."
+      ]
+    }
+  ]
+}

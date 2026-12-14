@@ -1,0 +1,54 @@
+{
+ "version": "2.2.4",
+ "songName": "Pico (Ivan4k Mix)",
+ "artist": "JamSkrimer",
+ "charter": "Nonem + JamSkrimer",
+ "offsets": { },
+ "playData": {
+  "difficulties": [
+   "easy",
+   "normal",
+   "hard"
+  ],
+  "characters": {
+   "player": "ivan4k",
+   "girlfriend": "darina-speaker",
+   "opponent": "pico-ivan4k",
+   "instrumental": "ivan4k",
+   "altInstrumentals": [
+    "default-ivan4k",
+    "pico-ivan4k"
+   ],
+   "opponentVocals": [
+    "pico-ivan4k"
+   ],
+   "playerVocals": [
+    "ivan4k"
+   ]
+  },
+  "stage": "phillyTrainIvan4k",
+  "noteStyle": "funkin-ivan4k",
+  "ratings": {
+   "easy": 2,
+   "normal": 3,
+   "hard": 4
+  },
+  "album": "Ivan4kMix2",
+  "previewEnd": 0.168270848758161
+ },
+ "generatedBy": "Friday Night Funkin' - v0.8.5",
+ "timeChanges": [
+  {
+   "t": 0,
+   "b": 0,
+   "bpm": 140,
+   "bt": [4, 4, 4, 4]
+  },
+  {
+   "t": 44464,
+   "b": 103.7493,
+   "bpm": 140,
+   "bt": [4, 4, 4, 4]
+  }
+ ]
+}

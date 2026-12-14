@@ -1,0 +1,138 @@
+{
+  "version": "1.0.0",
+  "name": "Ivan4k",
+  "ownedChars": [
+    "ivan4k",
+    "ivan4k-car",
+    "ivan4k-christmas",
+    "ivan4k-pixel",
+    "ivan4k-scared"
+  ],
+  "showUnownedChars": false,
+  "unlocked": false,
+  "freeplayStyle": "ivan4k",
+  "stickerPack": "standard-ivan4k",
+  "freeplayDJ": {
+    "assetPath": "freeplay/freeplay-ivan4k",
+    "text1": "Ivan4k Mix",
+    "text2": "",
+    "text3": "",
+    "fistPump": {
+      "introStartFrame": 0,
+      "introEndFrame": 4,
+      "loopStartFrame": 4,
+      "loopEndFrame": -1,
+      "introBadStartFrame": 0,
+      "introBadEndFrame": 4,
+      "loopBadStartFrame": 4,
+      "loopBadEndFrame": -1
+    },
+    "charSelect": {
+      "transitionDelay": 0.45
+    },
+    "animations": [
+      {
+        "name": "intro",
+        "prefix": "Ivan4k Intro",
+        "offsets": [-72, 0]
+      },
+      {
+        "name": "idle",
+        "prefix": "Ivan4k Idle",
+        "offsets": [-72, 0]
+      },
+      {
+        "name": "confirm",
+        "prefix": "Ivan4k Confirm",
+        "offsets": [-72, 0]
+      },
+      {
+        "name": "fistPump",
+        "prefix": "Ivan4k fistPump",
+        "offsets": [-72, 0]
+      },
+      {
+        "name": "loss",
+        "prefix": "Ivan4k Lose",
+        "offsets": [-72, 0]
+      },
+      {
+        "name": "charSelect",
+        "prefix": "Ivan4k fistPump",
+        "offsets": [-72, 0]
+      }
+    ]
+  },
+  "charSelect": {
+    "position": 5,
+    "gf": {
+      "assetPath": "charSelect/darinaSpeakerChill",
+      "animInfoPath": "charSelect/gfAnimInfo",
+      "visualizer": false
+    }
+  },
+   "results": {
+    "music": {
+      "PERFECT_GOLD": "resultsPERFECT-ivan4k",
+      "PERFECT": "resultsPERFECT-ivan4k",
+      "EXCELLENT": "resultsNORMAL-ivan4k",
+      "GREAT": "resultsNORMAL-ivan4k",
+      "GOOD": "resultsNORMAL-ivan4k",
+      "SHIT": "resultsSHIT-ivan4k"
+    },
+    "perfectGold": [
+      {
+        "renderType": "sparrow",
+        "assetPath": "shared:resultScreen/results-ivan4k/resultsPERFECT/PERFECT",
+        "zIndex": 500,
+        "offsets": [700.5, 150],
+        "loopFrame": 0
+      }
+    ],
+    "perfect": [
+      {
+        "renderType": "sparrow",
+        "assetPath": "shared:resultScreen/results-ivan4k/resultsPERFECT/PERFECT",
+        "zIndex": 500,
+        "offsets": [700.5, 150],
+        "loopFrame": 0
+      }
+    ],
+    "excellent": [
+      {
+        "renderType": "sparrow",
+        "assetPath": "shared:resultScreen/results-ivan4k/resultsEXCELLENT/EXCELLENT",
+        "zIndex": 500,
+        "offsets": [700.5, 150],
+        "loopFrame": 0
+      }
+    ],
+    "great": [
+      {
+        "renderType": "sparrow",
+        "assetPath": "shared:resultScreen/results-ivan4k/resultsGREAT/GREAT",
+        "zIndex": 500,
+        "offsets": [700.5, 150],
+        "loopFrame": 0
+      }
+    ],
+    "good": [
+      {
+        "renderType": "sparrow",
+        "assetPath": "shared:resultScreen/results-ivan4k/resultsGOOD/GOOD",
+        "zIndex": 500,
+        "offsets": [700.5, 190],
+        "loopFrame": 0
+      }
+    ],
+    "loss": [
+      {
+        "renderType": "sparrow",
+        "assetPath": "shared:resultScreen/results-ivan4k/resultsSHIT/SHIT",
+        "zIndex": 500,
+        "offsets": [650.5, 80],
+        "loopFrame": 0
+      }
+    ]
+  }
+}

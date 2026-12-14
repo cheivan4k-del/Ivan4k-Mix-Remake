@@ -1,0 +1,234 @@
+{
+ "version": "1.0.2",
+ "name": "Christmas Mall (Nice) [Ivan4k]",
+ "props": [
+  {
+   "assetPath": "christmas/ivan4k/mallBackdrop",
+   "atlasSettings": null,
+   "name": "mallBackdrop",
+   "position": [-1123, -637],
+   "scale": 1.1,
+   "scroll": [1.08, 1.08],
+   "startingAnimation": null,
+   "zIndex": 10
+  },
+  {
+   "assetPath": "christmas/ivan4k/mallEscalators",
+   "atlasSettings": null,
+   "name": "mallEscalators",
+   "position": [-1210, -74],
+   "scale": 1.2,
+   "scroll": [1.03, 1.03],
+   "startingAnimation": null,
+   "zIndex": 20
+  },
+  {
+   "assetPath": "christmas/ivan4k/mallCenterTree",
+   "atlasSettings": null,
+   "name": "mallCenterTree",
+   "position": [324.3, -150.2],
+   "scale": 0.9,
+   "scroll": [1.05, 1.05],
+   "startingAnimation": null,
+   "zIndex": 30
+  },
+  {
+   "assetPath": "christmas/ivan4k/mallSnowForeground",
+   "atlasSettings": null,
+   "name": "mallSnowForeground",
+   "position": [-1212, 354],
+   "scale": 1.2,
+   "startingAnimation": null,
+   "zIndex": 60
+  },
+  {
+   "animations": [
+    {
+     "animType": null,
+     "assetPath": null,
+     "atlasSettings": null,
+     "name": "idle",
+     "prefix": "idle",
+     "renderType": null
+    }
+   ],
+   "assetPath": "christmas/ivan4k/characters/Gordey",
+   "atlasSettings": null,
+   "danceEvery": 1,
+   "name": "gordey",
+   "position": [780, 22],
+   "scale": 1,
+   "startingAnimation": "idle",
+   "zIndex": 94
+  },
+  {
+   "animations": [
+    {
+     "animType": null,
+     "assetPath": null,
+     "atlasSettings": null,
+     "name": "idle",
+     "prefix": "idle",
+     "renderType": null
+    }
+   ],
+   "assetPath": "christmas/ivan4k/characters/JamSkrimer",
+   "atlasSettings": null,
+   "danceEvery": 1,
+   "name": "jamSkrimer",
+   "position": [186, 68],
+   "scale": 1,
+   "startingAnimation": "idle",
+   "zIndex": 96
+  },
+  {
+   "animations": [
+    {
+     "animType": null,
+     "assetPath": null,
+     "atlasSettings": null,
+     "name": "idle",
+     "prefix": "idle",
+     "renderType": null
+    }
+   ],
+   "assetPath": "christmas/ivan4k/characters/Nive",
+   "atlasSettings": null,
+   "danceEvery": 1,
+   "name": "nive",
+   "position": [646, -4],
+   "scale": 1,
+   "startingAnimation": "idle",
+   "zIndex": 99
+  },
+  {
+   "animations": [
+    {
+     "animType": null,
+     "assetPath": null,
+     "atlasSettings": null,
+     "name": "idle",
+     "prefix": "idle",
+     "renderType": null
+    }
+   ],
+   "assetPath": "christmas/ivan4k/characters/Naomi",
+   "atlasSettings": null,
+   "danceEvery": 1,
+   "name": "naomi",
+   "position": [1120, 72],
+   "scale": 1,
+   "startingAnimation": "idle",
+   "zIndex": 162
+  },
+  {
+   "animations": [
+    {
+     "animType": null,
+     "assetPath": null,
+     "atlasSettings": null,
+     "name": "idle",
+     "prefix": "idle",
+     "renderType": null
+    }
+   ],
+   "assetPath": "christmas/ivan4k/characters/BwMiron-Tarmitch",
+   "atlasSettings": null,
+   "danceEvery": 1,
+   "name": "bwMironTarmitch",
+   "position": [-772, 94],
+   "scale": 1,
+   "startingAnimation": "idle",
+   "zIndex": 164
+  },
+  {
+   "animations": [
+    {
+     "animType": null,
+     "assetPath": null,
+     "atlasSettings": null,
+     "name": "idle",
+     "prefix": "idle",
+     "renderType": null
+    }
+   ],
+   "assetPath": "christmas/ivan4k/characters/Makrsus-Nonem",
+   "atlasSettings": null,
+   "danceEvery": 1,
+   "name": "makrsusNonem",
+   "position": [1296, 154],
+   "scale": 1,
+   "startingAnimation": "idle",
+   "zIndex": 164
+  },
+  {
+   "animations": [
+    {
+     "animType": null,
+     "assetPath": null,
+     "atlasSettings": null,
+     "name": "idle",
+     "prefix": "idle",
+     "renderType": null
+    }
+   ],
+   "assetPath": "christmas/ivan4k/characters/Evin",
+   "atlasSettings": null,
+   "danceEvery": 1,
+   "name": "evin",
+   "position": [918, 42],
+   "scale": 1,
+   "startingAnimation": "idle",
+   "zIndex": 165
+  },
+  {
+   "animations": [
+    {
+     "animType": null,
+     "assetPath": null,
+     "atlasSettings": null,
+     "name": "idle",
+     "prefix": "santa idle in fear",
+     "renderType": null
+    }
+   ],
+   "assetPath": "christmas/santa",
+   "atlasSettings": null,
+   "danceEvery": 1,
+   "name": "santa",
+   "position": [-1084, 216],
+   "scale": 1,
+   "startingAnimation": "idle",
+   "zIndex": 210
+  },
+  {
+   "assetPath": "christmas/ivan4k/mallColdGlow",
+   "atlasSettings": null,
+   "name": "mallColdGlow",
+   "position": [-1246, -640],
+   "scale": 1.35,
+   "scroll": [0.04, 0.02],
+   "startingAnimation": null,
+   "zIndex": 400
+  }
+ ],
+ "characters": {
+  "bf": {
+   "cameraOffsets": [-236, -200],
+   "position": [1107, 850],
+   "zIndex": 300
+  },
+  "dad": {
+   "cameraOffsets": [208, -60],
+   "position": [-25.5, 860],
+   "zIndex": 200
+  },
+  "gf": {
+   "cameraOffsets": [0, 0],
+   "position": [620.75, 750.5],
+   "zIndex": 100
+  }
+ },
+ "cameraZoom": 0.65,
+ "directory": "week5"
+}

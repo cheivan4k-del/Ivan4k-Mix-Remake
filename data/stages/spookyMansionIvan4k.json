@@ -1,0 +1,267 @@
+{
+  "version": "1.0.2",
+  "name": "Spooky Mansion [Ivan4k]",
+  "props": [
+    {
+      "alpha": 1,
+      "angle": 0,
+      "animType": "sparrow",
+      "animations": [      ],
+      "assetPath": "ivan4k/sky",
+      "blend": "",
+      "color": "#FFFFFF",
+      "danceEvery": 0,
+      "flipX": false,
+      "flipY": false,
+      "isPixel": false,
+      "name": "sky",
+      "position": [
+        -560,
+        -220
+      ],
+      "scale": 1,
+      "scroll": [
+        0.8,
+        0.8
+      ],
+      "startingAnimation": null,
+      "zIndex": 10
+    },
+    {
+      "alpha": 1,
+      "angle": 0,
+      "animType": "sparrow",
+      "animations": [      ],
+      "assetPath": "ivan4k/forest",
+      "blend": "",
+      "color": "#FFFFFF",
+      "danceEvery": 0,
+      "flipX": false,
+      "flipY": false,
+      "isPixel": false,
+      "name": "forest",
+      "position": [
+        -560,
+        -220
+      ],
+      "scale": 1,
+      "scroll": [
+        0.9,
+        1
+      ],
+      "startingAnimation": null,
+      "zIndex": 20
+    },
+    {
+      "alpha": 1,
+      "angle": 0,
+      "animType": "sparrow",
+      "animations": [      ],
+      "assetPath": "ivan4k/bg",
+      "blend": "",
+      "color": "#FFFFFF",
+      "danceEvery": 0,
+      "flipX": false,
+      "flipY": false,
+      "isPixel": false,
+      "name": "bg",
+      "position": [
+        -560,
+        -195
+      ],
+      "scale": 1,
+      "scroll": [
+        1,
+        1
+      ],
+      "startingAnimation": null,
+      "zIndex": 30
+    },
+    {
+      "alpha": 1,
+      "angle": 0,
+      "animType": "sparrow",
+      "animations": [      ],
+      "assetPath": "ivan4k/trees",
+      "blend": "",
+      "color": "#FFFFFF",
+      "danceEvery": 0,
+      "flipX": false,
+      "flipY": false,
+      "isPixel": false,
+      "name": "trees",
+      "position": [
+        -560,
+        -220
+      ],
+      "scale": 1,
+      "scroll": [
+        1.05,
+        1
+      ],
+      "startingAnimation": null,
+      "zIndex": 40
+    },
+    {
+      "alpha": 1,
+      "angle": 0,
+      "animType": "sparrow",
+      "animations": [      ],
+      "assetPath": "ivan4k/leaves",
+      "blend": "",
+      "color": "#FFFFFF",
+      "danceEvery": 0,
+      "flipX": false,
+      "flipY": false,
+      "isPixel": false,
+      "name": "leaves",
+      "position": [
+        -560,
+        -220
+      ],
+      "scale": 1,
+      "scroll": [
+        1,
+        1
+      ],
+      "startingAnimation": null,
+      "zIndex": 50
+    },
+    {
+      "alpha": 1,
+      "angle": 0,
+      "animType": "sparrow",
+      "animations": [      ],
+      "assetPath": "ivan4k/moon",
+      "blend": "",
+      "color": "#FFFFFF",
+      "danceEvery": 0,
+      "flipX": false,
+      "flipY": false,
+      "isPixel": false,
+      "name": "moon",
+      "position": [
+        -550,
+        -200
+      ],
+      "scale": 1,
+      "scroll": [
+        0.65,
+        0.95
+      ],
+      "startingAnimation": null,
+      "zIndex": 420
+    },
+    {
+      "alpha": 1,
+      "angle": 0,
+      "animType": "sparrow",
+      "animations": [      ],
+      "assetPath": "ivan4k/bushes2",
+      "blend": "",
+      "color": "#FFFFFF",
+      "danceEvery": 0,
+      "flipX": false,
+      "flipY": false,
+      "isPixel": false,
+      "name": "bushes2",
+      "position": [
+        1925,
+        850
+      ],
+      "scale": [
+	1.45,
+	1.5
+],
+      "scroll": [
+        1.1,
+        1.05
+      ],
+      "startingAnimation": null,
+      "zIndex": 500
+    },
+    {
+      "alpha": 1,
+      "angle": 0,
+      "animType": "sparrow",
+      "animations": [      ],
+      "assetPath": "ivan4k/bushes1",
+      "blend": "",
+      "color": "#FFFFFF",
+      "danceEvery": 0,
+      "flipX": false,
+      "flipY": false,
+      "isPixel": false,
+      "name": "bushes1",
+      "position": [
+        -650,
+        975
+      ],
+      "scale": 1.45,
+      "scroll": [
+        0.85,
+        1.05
+      ],
+      "startingAnimation": null,
+      "zIndex": 500
+    }
+  ],
+  "characters": {
+    "bf": {
+      "alpha": 1,
+      "angle": 0,
+      "cameraOffsets": [
+        -500,
+        -150
+      ],
+      "position": [
+        1700,
+        1415
+      ],
+      "scale": 1,
+      "scroll": [
+        1,
+        1
+      ],
+      "zIndex": 300
+    },
+    "dad": {
+      "alpha": 1,
+      "angle": 0,
+      "cameraOffsets": [
+        550,
+        -125
+      ],
+      "position": [
+        246.5,
+        1399
+      ],
+      "scale": 1,
+      "scroll": [
+        1,
+        1
+      ],
+      "zIndex": 300
+    },
+    "gf": {
+      "alpha": 1,
+      "angle": 0,
+      "cameraOffsets": [
+        25,
+        -150
+      ],
+      "position": [
+        980,
+        1287
+      ],
+      "scale": 0.95,
+      "scroll": [
+        1,
+        1
+      ],
+      "zIndex": 300
+    }
+  },
+  "cameraZoom": 0.67,
+  "directory": "week2"
+}

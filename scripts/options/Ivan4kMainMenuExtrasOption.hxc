@@ -1,0 +1,103 @@
+import funkin.modding.module.ScriptedModule;
+import funkin.ui.options.OptionsState;
+import funkin.ui.options.PreferencesMenu;
+import funkin.save.Save;
+
+class Ivan4kMainMenuExtrasOption extends ScriptedModule
+{
+  public static inline var OPTION_LABEL:String = "Ivan Mix Menu Extras";
+  public static inline var OPTION_DESC:String = "Affects only Ivan Mix Main Menu: custom cursor, icon, gallery, secrets, version text.";
+  public static inline var MOD_OPTION_KEY:String = "ivan4kMix.mainMenuExtras";
+  public static inline var MODE_ON:String = "Enabled";
+  public static inline var MODE_OFF:String = "Hidden";
+
+  public function new()
+  {
+    super("ivan4k-mainmenu-extras-option");
+  }
+
+  function getSavedMode():String
+  {
+    var save = Save.instance;
+    if (save == null || save.modOptions == null) return MODE_ON;
+
+    var raw:Dynamic = null;
+    try { raw = save.modOptions.get(MOD_OPTION_KEY); } catch (_:Dynamic) {}
+
+    var s = "";
+    try { s = ("" + raw).toLowerCase(); } catch (_:Dynamic) {}
+
+    if (s == "hidden" || s == "off" || s == "disabled" || s == "false" || s == "0") return MODE_OFF;
+    return MODE_ON;
+  }
+
+  function setSavedMode(value:String):Void
+  {
+    var save = Save.instance;
+    if (save == null || save.modOptions == null) return;
+
+    try
+    {
+      save.modOptions.set(MOD_OPTION_KEY, value);
+      save.flush();
+    }
+    catch (_:Dynamic) {}
+  }
+
+  override function onStateChangeEnd(event)
+  {
+    super.onStateChangeEnd(event);
+    if (!Std.isOfType(event.targetState, OptionsState)) return;
+
+    // The IVAN MIX options page instead of the vanilla preferences page.
+    var ivanMenu = getIvanPage(event.targetState);
+    if (ivanMenu == null) return;
+
+    var alreadyAdded:Bool = false;
+    try { alreadyAdded = (ivanMenu.__Field("__ivan4kMainMenuExtrasAdded", false) == true); } catch (_:Dynamic) {}
+    if (alreadyAdded) return;
+    try { ivanMenu.__SetField("__ivan4kMainMenuExtrasAdded", true, false); } catch (_:Dynamic) {}
+
+    var values = [
+      MODE_ON => MODE_ON,
+      MODE_OFF => MODE_OFF
+    ];
+
+    ivanMenu.createPrefItemEnum(
+      OPTION_LABEL,
+      OPTION_DESC,
+      values,
+      function(key:String, value:String):Void
+      {
+        setSavedMode(key);
+      },
+      getSavedMode()
+    );
+  }
+
+  // Get the dedicated IVAN MIX page, creating it if needed.
+  function getIvanPage(state:Dynamic):Dynamic
+  {
+    var codex:Dynamic = null;
+    try { codex = state.optionsCodex; } catch (_:Dynamic) { codex = null; }
+    if (codex == null) return null;
+
+    var page:Dynamic = null;
+    try { page = codex.pages.get('ivanMix'); } catch (_:Dynamic) { page = null; }
+    if (page != null) return page;
+
+    page = null;
+    try { page = codex.addPage('ivanMix', new PreferencesMenu()); } catch (_:Dynamic) { page = null; }
+    if (page == null) return null;
+
+    try { page.onExit.add(() -> codex.switchPage('options')); } catch (_:Dynamic) {}
+    try { page.preferenceDesc = []; } catch (_:Dynamic) {}
+    try { for (shit in page.items) shit.destroy(); } catch (_:Dynamic) {}
+    try { for (shit in page.preferenceItems) shit.destroy(); } catch (_:Dynamic) {}
+    try { page.items.clear(); } catch (_:Dynamic) {}
+    try { page.preferenceItems.clear(); } catch (_:Dynamic) {}
+    try { page.preferenceDesc = []; } catch (_:Dynamic) {}
+
+    return page;
+  }
+}

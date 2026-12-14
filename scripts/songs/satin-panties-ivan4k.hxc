@@ -1,0 +1,23 @@
+import flixel.FlxG;
+import funkin.play.PlayState;
+import funkin.play.song.Song;
+import funkin.save.Save;
+
+class SatinPantiesIvan4kSong extends Song
+{
+    public function new()
+    {
+        super('satin-panties', { variation: 'ivan4k' });
+    }
+
+    public override function isSongNew(currentDifficulty:String, currentVariation:String):Bool
+    {
+        if (currentVariation == 'ivan4k')
+        {
+            var beaten:Bool = Save.instance.hasBeatenSong(this.id, null, this.variation);
+            return !beaten;
+        }
+
+        return false;
+    }
+}

@@ -1,0 +1,189 @@
+import funkin.play.event.ScriptedSongEvent;
+import funkin.play.PlayState;
+import flixel.math.FlxMath;
+
+class RosesSnapPulseEvent extends ScriptedSongEvent
+{
+    public function new()
+    {
+        // processOldEvents=true so seeks/skips still replay the pulse.
+        super('RosesSnapPulse', {
+            processOldEvents: true
+        });
+    }
+
+    public override function handleEvent(data):Void
+    {
+        var ps = PlayState.instance;
+        if (ps == null || ps.camHUD == null) return;
+
+        // Scope only to Roses (ivan4k variation).
+        try
+        {
+            if (ps.currentSong == null || ps.currentSong.id != 'roses') return;
+            if (ps.currentVariation != 'ivan4k') return;
+        }
+        catch (_:Dynamic)
+        {
+            return;
+        }
+
+        var strength:Float = readFloat(data, 'strength', 1.0);
+        var hudScale:Float = readFloat(data, 'hud', 1.0);
+        var gameScale:Float = readFloat(data, 'game', 1.0);
+        var hudHit:Float = readFloat(data, 'hudHit', hudScale);
+        var gameHit:Float = readFloat(data, 'gameHit', gameScale);
+        var hudKickBase:Float = readFloat(data, 'hudKick', 0.032);
+        var gameKickBase:Float = readFloat(data, 'gameKick', 0.060);
+        var snap:Float = readFloat(data, 'snap', 1.0);
+        var hudCap:Float = readFloat(data, 'hudCap', 0.10);
+        var gameCap:Float = readFloat(data, 'gameCap', 0.28);
+        var noteHudInfluence:Float = readFloat(data, 'noteHudInfluence', 0.30);
+
+        strength = FlxMath.bound(strength, 0.2, 3.0);
+        hudHit = FlxMath.bound(hudHit, 0.2, 4.0);
+        gameHit = FlxMath.bound(gameHit, 0.2, 4.0);
+        hudKickBase = FlxMath.bound(hudKickBase, 0.001, 0.15);
+        gameKickBase = FlxMath.bound(gameKickBase, 0.001, 0.25);
+        snap = FlxMath.bound(snap, 0.2, 1.0);
+        hudCap = FlxMath.bound(hudCap, 0.005, 0.20);
+        gameCap = FlxMath.bound(gameCap, 0.010, 0.40);
+        noteHudInfluence = FlxMath.bound(noteHudInfluence, 0.05, 1.0);
+
+        // ВСЕ ЭФФЕКТЫ ОСЛАБЛЕНЫ В 2 РАЗА (умножаем на 0.5)
+        var weaknessMultiplier:Float = 0.5;
+
+        // Sharper impulse style with caps.
+        // This is more resistant to FocusCamera transitions than pure lerp-to-target.
+        var hudPulse:Float = Math.min(hudKickBase * strength * hudHit, hudCap) * snap * weaknessMultiplier;
+        var gamePulse:Float = Math.min(gameKickBase * strength * gameHit, gameCap) * snap * weaknessMultiplier;
+
+        // Keep note movement subtle by reducing HUD impact.
+        ps.camHUD.zoom += (hudPulse * noteHudInfluence) * ps.defaultHUDCameraZoom;
+        ps.cameraBopMultiplier = Math.max(ps.cameraBopMultiplier, 1.0 + gamePulse);
+    }
+
+    function readFloat(data:Dynamic, key:String, defaultValue:Float):Float
+    {
+        if (data == null) return defaultValue;
+
+        try
+        {
+            var value:Dynamic = data.getFloat(key);
+            if (value == null) return defaultValue;
+            return value;
+        }
+        catch (_:Dynamic)
+        {
+            return defaultValue;
+        }
+    }
+
+    public override function getTitle():String
+    {
+        return 'Roses Snap Pulse';
+    }
+
+    public override function getEventSchema()
+    {
+        return [
+            {
+                name: 'strength',
+                title: 'Strength',
+                defaultValue: 1.0,
+                min: 0.2,
+                step: 0.1,
+                type: 'float',
+                units: 'x'
+            },
+            {
+                name: 'snap',
+                title: 'Snap',
+                defaultValue: 1.0,
+                min: 0.2,
+                max: 1.0,
+                step: 0.05,
+                type: 'float',
+                units: 'x'
+            },
+            {
+                name: 'noteHudInfluence',
+                title: 'Notes Influence',
+                defaultValue: 0.30,
+                min: 0.05,
+                max: 1.0,
+                step: 0.05,
+                type: 'float',
+                units: 'x'
+            },
+            {
+                name: 'hud',
+                title: 'HUD Scale',
+                defaultValue: 1.0,
+                min: 0.2,
+                step: 0.1,
+                type: 'float',
+                units: 'x'
+            },
+            {
+                name: 'hudHit',
+                title: 'HUD Hit',
+                defaultValue: 1.0,
+                min: 0.2,
+                step: 0.1,
+                type: 'float',
+                units: 'x'
+            },
+            {
+                name: 'hudKick',
+                title: 'HUD Kick Base',
+                defaultValue: 0.032,
+                min: 0.001,
+                step: 0.001,
+                type: 'float'
+            },
+            {
+                name: 'hudCap',
+                title: 'HUD Cap',
+                defaultValue: 0.10,
+                min: 0.005,
+                step: 0.001,
+                type: 'float'
+            },
+            {
+                name: 'game',
+                title: 'Game Scale',
+                defaultValue: 1.0,
+                min: 0.2,
+                step: 0.1,
+                type: 'float',
+                units: 'x'
+            },
+            {
+                name: 'gameHit',
+                title: 'Game Hit',
+                defaultValue: 1.0,
+                min: 0.2,
+                step: 0.1,
+                type: 'float',
+                units: 'x'
+            },
+            {
+                name: 'gameKick',
+                title: 'Game Kick Base',
+                defaultValue: 0.06,
+                min: 0.001,
+                step: 0.001,
+                type: 'float'
+            },
+            {
+                name: 'gameCap',
+                title: 'Game Cap',
+                defaultValue: 0.28,
+                min: 0.01,
+                step: 0.005,
+                type: 'float'
+            }
+        ];
+    }
+}

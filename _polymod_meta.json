@@ -1,0 +1,89 @@
+{
+  "title": "FNF: Ivan4k Mix",
+  "description": "Миксы моего персонажа оригинальных песен Friday Night Funkin и не только!",
+  "contributors": [
+    {
+      "name": "Ivan4k",
+      "role": "director, charter, artist, animator",
+      "url": "https://www.youtube.com/@ivan4k"
+    },
+    {
+      "name": "BwMiron",
+      "role": "composer, charter",
+      "url": "https://www.youtube.com/@BwMirosha"
+    },
+    {
+      "name": "Naomi Fujisoma",
+      "role": "charter",
+      "url": "https://t.me/Naomi_Best_Place"
+    },
+    {
+      "name": "Tarmich",
+      "role": "charter",
+      "url": "https://www.youtube.com/@Tarm1ch"
+    },
+    {
+      "name": "Kosmo Kai",
+      "role": "charter, artist",
+      "url": "https://t.me/kosmonavt_ru"
+    },
+    {
+      "name": "Nivenumberfive",
+      "role": "artist",
+      "url": "https://www.youtube.com/@nivenumberfive"
+   },
+    {
+      "name": "Fedya_Krish",
+      "role": "artist",
+      "url": "https://www.youtube.com/@Fedya_krish/videos"
+    },
+    {
+      "name": "Flodark",
+      "role": "artist",
+      "url": "https://t.me/flodark69"
+    },
+    {
+      "name": "MakrSus",
+      "role": "artist",
+      "url": "https://www.youtube.com/@Makrota_FnF"
+    },
+    {
+      "name": "Mandarinka_orig",
+      "role": "artist",
+      "url": "https://gamebanana.com/members/2439137"
+    },
+    {
+      "name": "nonem",
+      "role": "charter",
+      "url": "https://t.me/NonemMuhahaz"
+    },
+    {
+      "name": "wers",
+      "role": "composer",
+      "url": "https://youtube.com/@wers_w?si=uQ9o8HjngOp1OWqV"
+    },
+    {
+      "name": "Sanke4ik",
+      "role": "composer",
+      "url": "https://www.youtube.com/@Sanke4ik_FNF"
+    },
+    {
+      "name": "JamSkrimer",
+      "role": "composer",
+      "url": "https://gamebanana.com/members/4743202"
+    },
+    {
+      "name": "Peltnik",
+      "role": "support",
+      "url": "https://www.youtube.com/@Peltnikos"
+    },
+    {
+      "name": "Floppik",
+      "role": "support",
+      "url": "https://www.tiktok.com/@floppikik?_r=1&_t=ZP-943YVDKtk35"
+    }
+  ],
+  "api_version": "0.8.6",
+  "mod_version": "2.0.4",
+  "license": "Apache-2.0"
+}

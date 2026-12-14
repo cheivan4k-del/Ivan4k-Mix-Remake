@@ -1,0 +1,706 @@
+import funkin.graphics.shaders.AdjustColorShader;
+import funkin.graphics.shaders.DropShadowShader;
+import funkin.play.PlayState;
+import funkin.play.event.ScriptedSongEvent;
+import StringTools;
+
+class DadbattleIvan4kLookEvent extends ScriptedSongEvent
+{
+  public function new()
+  {
+    super('DadbattleIvan4kLook', {
+      processOldEvents: true
+    });
+  }
+
+  // 0 = main, 1 = philly, -1 = reset to original
+  var modeCurrent:Int = -1;
+  var modeTarget:Int = -1;
+
+  var transitionActive:Bool = false;
+  var transitionDuration:Float = 0.25;
+  var transitionElapsed:Float = 0.0;
+  var transitionFrom:Float = 0.0;
+  var transitionTo:Float = 0.0;
+
+  // 0..1 where 0=main, 1=philly
+  var charBlend:Float = 0.0;
+  var bgBlend:Float = 0.0;
+
+  var targetsEnsured:Bool = false;
+  var modeStable:Bool = false;
+  var stageShaderBf:Dynamic = null;
+  var stageShaderGf:Dynamic = null;
+  var stageShaderDad:Dynamic = null;
+
+  // Track original stage state for hard reset.
+  var trackedTargets:Array<Dynamic> = [];
+  var trackedOriginalShaders:Array<Dynamic> = [];
+  var trackedOriginalColors:Array<Int> = [];
+
+  // Character shaders.
+  var bfMain:AdjustColorShader;
+  var gfMain:AdjustColorShader;
+  var dadMain:AdjustColorShader;
+
+  var bfRim:DropShadowShader;
+  var gfRim:DropShadowShader;
+  var dadRim:DropShadowShader;
+
+  // Background shaders.
+  var skyShader:AdjustColorShader;
+  var bgShader:AdjustColorShader;
+  var fgShader:AdjustColorShader;
+  var specialShader:AdjustColorShader;
+
+  // Cached stage/props to avoid repeated getNamedProp() lookups every frame.
+  var cachedStage:Dynamic = null;
+  var propBg:Dynamic = null;
+  var propServer:Dynamic = null;
+  var propCrowd:Dynamic = null;
+  var propCrowd1:Dynamic = null;
+  var propCrowd11:Dynamic = null;
+  var propOrangeLight:Dynamic = null;
+  var propLights:Dynamic = null;
+  var propLightsAlt:Dynamic = null;
+  var propBlack:Dynamic = null;
+
+  function shouldRun():Bool
+  {
+    var ps = PlayState.instance;
+    if (ps == null) return false;
+    try
+    {
+      if (ps.currentSong == null || ps.currentSong.id != 'dadbattle') return false;
+      if (ps.currentVariation != 'ivan4k') return false;
+    }
+    catch (_:Dynamic)
+    {
+      return false;
+    }
+    return true;
+  }
+
+  function clamp01(v:Float):Float
+  {
+    if (v < 0) return 0;
+    if (v > 1) return 1;
+    return v;
+  }
+
+  function lerp(a:Float, b:Float, t:Float):Float
+  {
+    return a + (b - a) * t;
+  }
+
+  function hasTarget(obj:Dynamic):Bool
+  {
+    for (t in trackedTargets)
+    {
+      if (t == obj) return true;
+    }
+    return false;
+  }
+
+  function trackTarget(obj:Dynamic):Bool
+  {
+    if (obj == null) return false;
+    if (hasTarget(obj)) return false;
+
+    var oldShader:Dynamic = null;
+    var oldColor:Int = 0xFFFFFFFF;
+    try { oldShader = obj.shader; } catch (_:Dynamic) {}
+    try { oldColor = obj.color; } catch (_2:Dynamic) {}
+
+    trackedTargets.push(obj);
+    trackedOriginalShaders.push(oldShader);
+    trackedOriginalColors.push(oldColor);
+    return true;
+  }
+
+  function trackProp(stage:Dynamic, name:String):Bool
+  {
+    if (stage == null || name == null || name == '') return false;
+    var prop:Dynamic = null;
+    try { prop = stage.getNamedProp(name); } catch (_:Dynamic) {}
+    if (prop == null) return false;
+    return trackTarget(prop);
+  }
+
+  function clearPropCache():Void
+  {
+    cachedStage = null;
+    propBg = null;
+    propServer = null;
+    propCrowd = null;
+    propCrowd1 = null;
+    propCrowd11 = null;
+    propOrangeLight = null;
+    propLights = null;
+    propLightsAlt = null;
+    propBlack = null;
+    targetsEnsured = false;
+    stageShaderBf = null;
+    stageShaderGf = null;
+    stageShaderDad = null;
+  }
+
+  function ensurePropCache(stage:Dynamic):Void
+  {
+    if (stage == null)
+    {
+      clearPropCache();
+      return;
+    }
+
+    if (cachedStage != stage)
+    {
+      cachedStage = stage;
+      propBg = null;
+      propServer = null;
+      propCrowd = null;
+      propCrowd1 = null;
+      propCrowd11 = null;
+      propOrangeLight = null;
+      propLights = null;
+      propLightsAlt = null;
+      propBlack = null;
+    }
+
+    if (propBg == null) try { propBg = stage.getNamedProp('bg'); } catch (_:Dynamic) {}
+    if (propServer == null) try { propServer = stage.getNamedProp('server'); } catch (_:Dynamic) {}
+    if (propCrowd == null) try { propCrowd = stage.getNamedProp('crowd'); } catch (_:Dynamic) {}
+    if (propCrowd1 == null) try { propCrowd1 = stage.getNamedProp('crowd (1)'); } catch (_:Dynamic) {}
+    if (propCrowd11 == null) try { propCrowd11 = stage.getNamedProp('crowd (1) (1)'); } catch (_:Dynamic) {}
+    if (propOrangeLight == null) try { propOrangeLight = stage.getNamedProp('orangeLight'); } catch (_:Dynamic) {}
+    if (propLights == null) try { propLights = stage.getNamedProp('lights'); } catch (_:Dynamic) {}
+    if (propLightsAlt == null) try { propLightsAlt = stage.getNamedProp('lights-alt'); } catch (_:Dynamic) {}
+    if (propBlack == null) try { propBlack = stage.getNamedProp('black'); } catch (_:Dynamic) {}
+  }
+
+  function setShaderIfChanged(obj:Dynamic, shader:Dynamic):Void
+  {
+    if (obj == null) return;
+    try
+    {
+      if (obj.shader != shader) obj.shader = shader;
+    }
+    catch (_:Dynamic) {}
+  }
+
+  function ensureTrackedTargets():Void
+  {
+    var ps = PlayState.instance;
+    if (ps == null || ps.currentStage == null) return;
+    var stage = ps.currentStage;
+    ensurePropCache(stage);
+
+    trackTarget(stage.getBoyfriend());
+    trackTarget(stage.getGirlfriend());
+    trackTarget(stage.getDad());
+
+    try { stageShaderBf = stage.getBoyfriend().shader; } catch (_:Dynamic) {}
+    try { stageShaderGf = stage.getGirlfriend().shader; } catch (_:Dynamic) {}
+    try { stageShaderDad = stage.getDad().shader; } catch (_:Dynamic) {}
+
+    trackTarget(propBg);
+    trackTarget(propServer);
+    trackTarget(propCrowd);
+    trackTarget(propCrowd1);
+    trackTarget(propCrowd11);
+    trackTarget(propOrangeLight);
+    trackTarget(propLights);
+    trackTarget(propLightsAlt);
+    trackTarget(propBlack);
+  }
+
+  function ensureShaders():Void
+  {
+    if (bfMain == null)
+    {
+      bfMain = new AdjustColorShader();
+      bfMain.brightness = 1;
+      bfMain.hue = -21;
+      bfMain.contrast = 31;
+      bfMain.saturation = -31;
+    }
+    if (gfMain == null)
+    {
+      gfMain = new AdjustColorShader();
+      gfMain.brightness = -10;
+      gfMain.hue = -23;
+      gfMain.contrast = 26;
+      gfMain.saturation = -31;
+    }
+    if (dadMain == null)
+    {
+      dadMain = new AdjustColorShader();
+      dadMain.brightness = -2;
+      dadMain.hue = -15;
+      dadMain.contrast = 8;
+      dadMain.saturation = -41;
+    }
+
+    if (bfRim == null)
+    {
+      bfRim = new DropShadowShader();
+      bfRim.color = 0xFF916944;
+      bfRim.angle = -250;
+      bfRim.strength = 1.0;
+      // Keep exact philly setup as provided.
+      bfRim.setAdjustColor(-21, -47, 34, -24);
+    }
+    if (gfRim == null)
+    {
+      gfRim = new DropShadowShader();
+      gfRim.color = 0xFF916944;
+      gfRim.angle = -290;
+      gfRim.strength = 1.0;
+      gfRim.setAdjustColor(-27, -22, 38, -5);
+    }
+    if (dadRim == null)
+    {
+      dadRim = new DropShadowShader();
+      dadRim.color = 0xFF916944;
+      dadRim.angle = -305;
+      dadRim.strength = 1.0;
+      dadRim.setAdjustColor(-45, -35, 28, -31);
+    }
+
+    if (skyShader == null) skyShader = new AdjustColorShader();
+    if (bgShader == null) bgShader = new AdjustColorShader();
+    if (fgShader == null) fgShader = new AdjustColorShader();
+    if (specialShader == null) specialShader = new AdjustColorShader();
+  }
+
+  function applyPropShader(stage:Dynamic, name:String, shader:Dynamic):Void
+  {
+    if (stage == null || name == null || name == '') return;
+    var prop:Dynamic = null;
+    try { prop = stage.getNamedProp(name); } catch (_:Dynamic) {}
+    if (prop == null) return;
+    try { prop.shader = shader; } catch (_2:Dynamic) {}
+  }
+
+  function applyBackgroundBlend(tRaw:Float):Void
+  {
+    var t = clamp01(tRaw);
+    ensureShaders();
+    var ps = PlayState.instance;
+    if (ps == null || ps.currentStage == null) return;
+    var stage = ps.currentStage;
+    ensurePropCache(stage);
+
+    if (t <= 0.001)
+    {
+      setShaderIfChanged(propBg, null);
+      setShaderIfChanged(propServer, null);
+      setShaderIfChanged(propCrowd, null);
+      setShaderIfChanged(propCrowd1, null);
+      setShaderIfChanged(propCrowd11, null);
+      setShaderIfChanged(propOrangeLight, null);
+      setShaderIfChanged(propLights, null);
+      setShaderIfChanged(propLightsAlt, null);
+      setShaderIfChanged(propBlack, null);
+      return;
+    }
+
+    skyShader.hue = lerp(0, -30, t);
+    skyShader.brightness = lerp(0, -48, t);
+    skyShader.contrast = lerp(0, 36, t);
+    skyShader.saturation = lerp(0, -18, t);
+
+    bgShader.hue = lerp(0, -26, t);
+    bgShader.brightness = lerp(0, -36, t);
+    bgShader.contrast = lerp(0, 30, t);
+    bgShader.saturation = lerp(0, -14, t);
+
+    fgShader.hue = lerp(0, -24, t);
+    fgShader.brightness = lerp(0, -28, t);
+    fgShader.contrast = lerp(0, 28, t);
+    fgShader.saturation = lerp(0, -12, t);
+
+    specialShader.hue = lerp(0, -28, t);
+    specialShader.brightness = lerp(0, -32, t);
+    specialShader.contrast = lerp(0, 36, t);
+    specialShader.saturation = lerp(0, -14, t);
+
+    setShaderIfChanged(propBg, skyShader);
+    setShaderIfChanged(propServer, bgShader);
+    setShaderIfChanged(propCrowd, bgShader);
+    setShaderIfChanged(propCrowd1, bgShader);
+    setShaderIfChanged(propCrowd11, bgShader);
+    setShaderIfChanged(propOrangeLight, fgShader);
+    setShaderIfChanged(propLights, fgShader);
+    setShaderIfChanged(propLightsAlt, fgShader);
+    setShaderIfChanged(propBlack, specialShader);
+  }
+
+  function applyCharacterMain():Void
+  {
+    var ps = PlayState.instance;
+    if (ps == null || ps.currentStage == null) return;
+    var stage = ps.currentStage;
+
+    var bf = stage.getBoyfriend();
+    var gf = stage.getGirlfriend();
+    var dad = stage.getDad();
+
+    if (bf != null) bf.shader = stageShaderBf;
+    if (gf != null) gf.shader = stageShaderGf;
+    if (dad != null) dad.shader = stageShaderDad;
+  }
+
+  function applyCharacterPhillyExact():Void
+  {
+    var ps = PlayState.instance;
+    if (ps == null || ps.currentStage == null) return;
+    var stage = ps.currentStage;
+
+    var bf = stage.getBoyfriend();
+    var gf = stage.getGirlfriend();
+    var dad = stage.getDad();
+
+    if (bf != null)
+    {
+      bfRim.attachedSprite = bf;
+      if (bf.shader != bfRim) bf.shader = bfRim;
+    }
+    if (gf != null)
+    {
+      gfRim.attachedSprite = gf;
+      if (gf.shader != gfRim) gf.shader = gfRim;
+    }
+    if (dad != null)
+    {
+      dadRim.attachedSprite = dad;
+      if (dad.shader != dadRim) dad.shader = dadRim;
+    }
+
+    bfRim.setAdjustColor(-21, -47, 34, -24);
+    gfRim.setAdjustColor(-27, -22, 38, -5);
+    dadRim.setAdjustColor(-45, -35, 28, -31);
+    bfRim.strength = 1.0;
+    gfRim.strength = 1.0;
+    dadRim.strength = 1.0;
+  }
+
+  function applyCharacterTransitionToMain(tRaw:Float):Void
+  {
+    // t: 0 = philly exact, 1 = main
+    var t = clamp01(tRaw);
+    var ps = PlayState.instance;
+    if (ps == null || ps.currentStage == null) return;
+    var stage = ps.currentStage;
+
+    var bf = stage.getBoyfriend();
+    var gf = stage.getGirlfriend();
+    var dad = stage.getDad();
+
+    if (bf != null)
+    {
+      bfRim.attachedSprite = bf;
+      if (bf.shader != bfRim) bf.shader = bfRim;
+    }
+    if (gf != null)
+    {
+      gfRim.attachedSprite = gf;
+      if (gf.shader != gfRim) gf.shader = gfRim;
+    }
+    if (dad != null)
+    {
+      dadRim.attachedSprite = dad;
+      if (dad.shader != dadRim) dad.shader = dadRim;
+    }
+
+    // setAdjustColor signature: (brightness, hue, contrast, saturation)
+    bfRim.setAdjustColor(
+      lerp(-21, 1, t),
+      lerp(-47, -21, t),
+      lerp(34, 31, t),
+      lerp(-24, -31, t)
+    );
+    gfRim.setAdjustColor(
+      lerp(-27, -10, t),
+      lerp(-22, -23, t),
+      lerp(38, 26, t),
+      lerp(-5, -31, t)
+    );
+    dadRim.setAdjustColor(
+      lerp(-45, -2, t),
+      lerp(-35, -15, t),
+      lerp(28, 8, t),
+      lerp(-31, -41, t)
+    );
+
+    var s = 1.0 - t; // smoothly remove rim
+    if (s < 0) s = 0;
+    bfRim.strength = s;
+    gfRim.strength = s;
+    dadRim.strength = s;
+
+    if (t >= 0.999)
+    {
+      applyCharacterMain();
+    }
+  }
+
+  function restoreAllTracked():Void
+  {
+    for (i in 0...trackedTargets.length)
+    {
+      var obj = trackedTargets[i];
+      if (obj == null) continue;
+      try { obj.shader = trackedOriginalShaders[i]; } catch (_:Dynamic) {}
+      try { obj.color = trackedOriginalColors[i]; } catch (_2:Dynamic) {}
+    }
+  }
+
+  function readDuration(data:Dynamic, defaultValue:Float):Float
+  {
+    if (data == null) return defaultValue;
+    try
+    {
+      var v:Dynamic = data.getFloat('duration');
+      if (v == null) return defaultValue;
+      var f:Float = v;
+      if (f < 0.01) f = 0.01;
+      if (f > 20.0) f = 20.0;
+      return f;
+    }
+    catch (_:Dynamic) {}
+    return defaultValue;
+  }
+
+  function parseMode(data:Dynamic):Int
+  {
+    if (data == null) return 1;
+    try
+    {
+      var m = data.getString('mode');
+      if (m != null)
+      {
+        var s = StringTools.trim(m).toLowerCase();
+        if (s == 'main' || s == 'normal' || s == 'default' || s == '0') return 0;
+        if (s == 'philly' || s == 'phillylook' || s == '1') return 1;
+        if (s == 'reset' || s == 'off' || s == 'disable') return -1;
+      }
+    }
+    catch (_:Dynamic) {}
+    return 1;
+  }
+
+  function beginStateIfNeeded():Void
+  {
+    if (targetsEnsured) return;
+    ensureTrackedTargets();
+    ensureShaders();
+    targetsEnsured = true;
+  }
+
+  function setImmediate(mode:Int):Void
+  {
+    beginStateIfNeeded();
+    modeCurrent = mode;
+    modeTarget = mode;
+    transitionActive = false;
+    transitionElapsed = 0.0;
+    transitionDuration = 0.0;
+
+    if (mode == 1)
+    {
+      charBlend = 1.0;
+      bgBlend = 1.0;
+      applyCharacterPhillyExact();
+      applyBackgroundBlend(1.0);
+    }
+    else
+    {
+      charBlend = 0.0;
+      bgBlend = 0.0;
+      applyCharacterMain();
+      applyBackgroundBlend(0.0);
+    }
+  }
+
+  public override function handleEvent(data):Void
+  {
+    if (!shouldRun()) return;
+
+    var mode = parseMode(data);
+    if (mode < 0)
+    {
+      hardReset();
+      return;
+    }
+
+    modeStable = false;
+    beginStateIfNeeded();
+    var duration = readDuration(data, 0.25);
+
+    if (modeCurrent == -1)
+    {
+      setImmediate(mode);
+      return;
+    }
+
+    // MAIN should switch instantly (no smooth transition).
+    if (mode == 0)
+    {
+      setImmediate(0);
+      return;
+    }
+
+    // PHILLY keeps smooth transition.
+    if (duration <= 0.01 || mode == modeCurrent)
+    {
+      setImmediate(mode);
+      return;
+    }
+
+    modeTarget = mode;
+    transitionActive = true;
+    transitionElapsed = 0.0;
+    transitionDuration = duration;
+    transitionFrom = (modeCurrent == 1) ? 1.0 : 0.0;
+    transitionTo = (modeTarget == 1) ? 1.0 : 0.0;
+  }
+
+  function onUpdate(event:UpdateScriptEvent):Void
+  {
+    super.onUpdate(event);
+    if (!shouldRun()) return;
+    if (modeCurrent == -1 && !transitionActive) return;
+    if (modeStable) return;
+
+    beginStateIfNeeded();
+
+    var elapsed:Float = 0.016;
+    try { if (event != null) elapsed = event.elapsed; } catch (_:Dynamic) {}
+    if (elapsed <= 0) elapsed = 0.016;
+
+    if (transitionActive)
+    {
+      transitionElapsed += elapsed;
+      var t = transitionElapsed / transitionDuration;
+      if (t < 0) t = 0;
+      if (t > 1) t = 1;
+
+      charBlend = lerp(transitionFrom, transitionTo, t);
+      bgBlend = charBlend;
+
+      applyCharacterPhillyExact();
+      applyBackgroundBlend(bgBlend);
+
+      if (t >= 1.0)
+      {
+        transitionActive = false;
+        modeCurrent = modeTarget;
+        setImmediate(modeCurrent);
+        modeStable = true;
+      }
+    }
+    else
+    {
+      if (modeCurrent == 1)
+      {
+        applyCharacterPhillyExact();
+        applyBackgroundBlend(1.0);
+      }
+      else if (modeCurrent == 0)
+      {
+        applyCharacterMain();
+        applyBackgroundBlend(0.0);
+      }
+      modeStable = true;
+    }
+
+    if (modeCurrent == 1 || transitionActive)
+    {
+      var ps = PlayState.instance;
+      if (ps != null && ps.currentStage != null)
+      {
+        updateRimFrame(ps.currentStage.getBoyfriend());
+        updateRimFrame(ps.currentStage.getGirlfriend());
+        updateRimFrame(ps.currentStage.getDad());
+      }
+    }
+  }
+
+  function updateRimFrame(ch:Dynamic):Void
+  {
+    if (ch == null) return;
+    try
+    {
+      if (ch.shader != null) ch.shader.updateFrameInfo(ch.frame);
+    }
+    catch (_:Dynamic) {}
+  }
+
+  function hardReset():Void
+  {
+    restoreAllTracked();
+    clearPropCache();
+    modeCurrent = -1;
+    modeTarget = -1;
+    modeStable = false;
+    transitionActive = false;
+    transitionDuration = 0.0;
+    transitionElapsed = 0.0;
+    transitionFrom = 0.0;
+    transitionTo = 0.0;
+    charBlend = 0.0;
+    bgBlend = 0.0;
+  }
+
+  function onSongRetry(event:ScriptEvent):Void
+  {
+    super.onSongRetry(event);
+    hardReset();
+  }
+
+  function onGameOver(event:ScriptEvent):Void
+  {
+    super.onGameOver(event);
+    hardReset();
+  }
+
+  function onSongEnd(event:ScriptEvent):Void
+  {
+    super.onSongEnd(event);
+    hardReset();
+  }
+
+  function onDestroy(event:ScriptEvent):Void
+  {
+    super.onDestroy(event);
+    hardReset();
+  }
+
+  public override function getTitle():String
+  {
+    return 'Dadbattle Ivan4k Look';
+  }
+
+  public override function getEventSchema()
+  {
+    return [
+      {
+        name: 'mode',
+        title: 'Mode',
+        type: 'enum',
+        defaultValue: 'philly',
+        keys: ['Main' => 'main', 'Philly' => 'philly', 'Reset' => 'reset']
+      },
+      {
+        name: 'duration',
+        title: 'Transition Sec',
+        type: 'float',
+        defaultValue: 0.25,
+        min: 0.01,
+        max: 20.0,
+        step: 0.01
+      }
+    ];
+  }
+}

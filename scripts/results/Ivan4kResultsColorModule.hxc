@@ -1,0 +1,682 @@
+import flixel.FlxG;
+import flixel.FlxSprite;
+import flixel.addons.display.FlxBackdrop;
+import funkin.graphics.shaders.AdjustColorShader;
+import funkin.modding.module.Module;
+import funkin.play.ResultState;
+
+class Ivan4kResultsColorModule extends Module
+{
+	final RESULT_BG_COLOR:FlxColor = 0xFFA999BD;
+	final RESULT_FLASH_COLOR_A:FlxColor = 0xFFC8BAD9;
+	final RESULT_FLASH_COLOR_B:FlxColor = 0xFFD9CEE6;
+	final RESULT_TARDLING_HUE:Float = -140;
+	final RESULT_TARDLING_SAT:Float = 24;
+	final RESULT_TARDLING_BRI:Float = 6;
+	final RESULT_TARDLING_CON:Float = 1;
+	final RESULT_PERFECT_SLIDE_DISTANCE:Float = 400;
+	final RESULT_PERFECT_SLIDE_TIME:Float = 0.80;
+	final RESULT_PERFECT_SLIDE_BACK:Float = 0.90;
+	final RESULT_PERFECT_IDLE_FPS:Int = 12;
+	final RESULT_EXCELLENT_SLIDE_DISTANCE:Float = 420;
+	final RESULT_EXCELLENT_SLIDE_TIME:Float = 0.90;
+	final RESULT_EXCELLENT_SLIDE_BACK:Float = 0.88;
+	final RESULT_EXCELLENT_IDLE_FPS:Int = 8;
+	final RESULT_GOOD_SLIDE_DISTANCE:Float = 420;
+	final RESULT_GOOD_SLIDE_TIME:Float = 0.90;
+	final RESULT_GOOD_SLIDE_BACK:Float = 0.88;
+	final RESULT_GOOD_IDLE_FPS:Int = 10;
+	final RESULT_GREAT_SLIDE_DISTANCE:Float = 420;
+	final RESULT_GREAT_SLIDE_TIME:Float = 0.90;
+	final RESULT_GREAT_SLIDE_BACK:Float = 0.88;
+	final RESULT_GREAT_IDLE_FPS:Int = 12;
+	final RESULT_SHIT_IDLE_FPS:Int = 8;
+	final RESULT_SHIT_SLIDE_DISTANCE:Float = 420;
+	final RESULT_SHIT_SLIDE_TIME:Float = 0.90;
+	final RESULT_SHIT_SLIDE_BACK:Float = 0.88;
+	final RESULT_TARDLING_Z:Int = 1000;
+
+	var currentResultState:Dynamic = null;
+	var handledCurrentState:Bool = false;
+	var cachedOwnerId:String = null;
+	var cachedIsIvan4k:Bool = false;
+	var cacheReady:Bool = false;
+
+	var bgGradient:Dynamic = null;
+	var bgFlashGradient:Dynamic = null;
+
+	var tardlingSprites:Array<Dynamic> = [];
+	var resultsLogoSprites:Array<Dynamic> = [];
+	var rankScrollSprites:Array<Dynamic> = [];
+	var perfectSprites:Array<Dynamic> = [];
+	var excellentSprites:Array<Dynamic> = [];
+	var goodSprites:Array<Dynamic> = [];
+	var greatSprites:Array<Dynamic> = [];
+	var shitSprites:Array<Dynamic> = [];
+
+	var tardlingTintShader:AdjustColorShader = null;
+	var resultsLogoTintShader:AdjustColorShader = null;
+	var shadersApplied:Bool = false;
+
+	var rankScrollScanActive:Bool = true;
+	var lastDynamicScanCount:Int = -1;
+
+	var perfectSlideStates:Array<Dynamic> = [];
+	var excellentSlideStates:Array<Dynamic> = [];
+	var goodSlideStates:Array<Dynamic> = [];
+	var greatSlideStates:Array<Dynamic> = [];
+	var shitSlideStates:Array<Dynamic> = [];
+
+	public function new()
+	{
+		super("Ivan4kResultsColorModule");
+	}
+
+	override function onUpdate(event:Dynamic):Void
+	{
+		super.onUpdate(event);
+
+		var resultState:Dynamic = findActiveResultState();
+		if (resultState != currentResultState)
+		{
+			currentResultState = resultState;
+			resetState();
+		}
+
+		if (resultState == null) return;
+
+		if (cachedOwnerId == null)
+			cachedOwnerId = resolveOwnerId(resultState);
+
+		if (!cachedIsIvan4k)
+			cachedIsIvan4k = (cachedOwnerId == "ivan4k") || isLikelyIvan4k(resultState);
+
+		if (!cachedIsIvan4k) return;
+
+		if (!handledCurrentState)
+		{
+			applySolidBg(resultState);
+			applySolidFlash(resultState);
+			try { resultState.refresh(); } catch (_:Dynamic) {}
+			handledCurrentState = true;
+		}
+
+		if (!cacheReady)
+		{
+			rebuildCache(resultState);
+			cacheReady = true;
+		}
+
+		var elapsed:Float = 0.016;
+		try { if (event != null && event.elapsed != null) elapsed = event.elapsed; } catch (_:Dynamic) {}
+
+		hideRankScrolls();
+		if (rankScrollScanActive)
+		{
+			var before:Int = rankScrollSprites.length;
+			hideRankScrollsDynamic(resultState);
+			if (before == rankScrollSprites.length && before > 0)
+				rankScrollScanActive = false;
+		}
+
+		if (!shadersApplied)
+		{
+			applyShaders();
+			shadersApplied = true;
+		}
+
+		applyPerfectSlideIn(elapsed);
+		applyExcellentSlideIn(elapsed);
+		applyGoodSlideIn(elapsed);
+		applyGreatSlideIn(elapsed);
+		applyShitSlideIn(elapsed);
+	}
+
+	function resetState():Void
+	{
+		handledCurrentState = false;
+		cachedOwnerId = null;
+		cachedIsIvan4k = false;
+		cacheReady = false;
+		shadersApplied = false;
+		rankScrollScanActive = true;
+		lastDynamicScanCount = -1;
+
+		bgGradient = null;
+		bgFlashGradient = null;
+
+		tardlingSprites = [];
+		resultsLogoSprites = [];
+		rankScrollSprites = [];
+		perfectSprites = [];
+		excellentSprites = [];
+		goodSprites = [];
+		greatSprites = [];
+		shitSprites = [];
+
+		perfectSlideStates = [];
+		excellentSlideStates = [];
+		goodSlideStates = [];
+		greatSlideStates = [];
+		shitSlideStates = [];
+
+		ensureShaders();
+	}
+
+	function isLikelyIvan4k(resultState:Dynamic):Bool
+	{
+		if (resultState == null) return false;
+		try
+		{
+			if (resultState.playerCharacterId != null)
+			{
+				var v = Std.string(resultState.playerCharacterId).toLowerCase();
+				if (v.indexOf("ivan4k") != -1) return true;
+			}
+		}
+		catch (_:Dynamic) {}
+		try
+		{
+			var params:Dynamic = resultState.params;
+			if (params != null && params.characterId != null)
+			{
+				var c = Std.string(params.characterId).toLowerCase();
+				if (c.indexOf("ivan4k") != -1) return true;
+			}
+		}
+		catch (_:Dynamic) {}
+		return false;
+	}
+
+	function findActiveResultState():Dynamic
+	{
+		var state:Dynamic = FlxG.state;
+		if (state == null) return null;
+		if (Std.isOfType(state, ResultState)) return state;
+		var sub:Dynamic = state.subState;
+		while (sub != null)
+		{
+			if (Std.isOfType(sub, ResultState)) return sub;
+			sub = sub.subState;
+		}
+		return null;
+	}
+
+	function resolveOwnerId(resultState:Dynamic):String
+	{
+		var ownerId:Null<String> = null;
+		try { if (resultState.playerCharacterId != null) ownerId = Std.string(resultState.playerCharacterId); } catch (_:Dynamic) {}
+		if (ownerId == null)
+		{
+			var characterId:Null<String> = null;
+			try
+			{
+				var params:Dynamic = resultState.params;
+				if (params != null && params.characterId != null) characterId = Std.string(params.characterId);
+			}
+			catch (_:Dynamic) {}
+			if (characterId != null)
+			{
+				try { ownerId = PlayerRegistry.instance.getCharacterOwnerId(characterId); } catch (_:Dynamic) {}
+			}
+			if (ownerId == null && characterId != null) ownerId = characterId;
+		}
+		if (ownerId == null) return null;
+		return Std.string(ownerId).toLowerCase();
+	}
+
+	function applySolidBg(resultState:Dynamic):Void
+	{
+		var members:Dynamic = resultState.members;
+		if (members == null) return;
+
+		if (bgGradient == null)
+		{
+			var grad = new FlxSprite();
+			grad.makeGraphic(FlxG.width, FlxG.height, RESULT_BG_COLOR);
+			bgGradient = grad;
+		}
+
+		var i:Int = 0;
+		while (i < members.length)
+		{
+			var item:Dynamic = members[i];
+			if (Std.isOfType(item, FlxSprite))
+			{
+				var sprite:Dynamic = item;
+				if (sprite != null && sprite.zIndex == 10)
+				{
+					sprite.loadGraphic(bgGradient.graphic);
+					sprite.color = 0xFFFFFFFF;
+					sprite.alpha = 1.0;
+					return;
+				}
+			}
+			i++;
+		}
+	}
+
+	function applySolidFlash(resultState:Dynamic):Void
+	{
+		try
+		{
+			var flash:Dynamic = resultState.bgFlash;
+			if (flash == null) return;
+
+			if (bgFlashGradient == null)
+			{
+				var grad = new FlxSprite();
+				grad.makeGraphic(FlxG.width, FlxG.height, RESULT_FLASH_COLOR_A);
+				bgFlashGradient = grad;
+			}
+			flash.loadGraphic(bgFlashGradient.graphic);
+			flash.color = 0xFFFFFFFF;
+		}
+		catch (_:Dynamic) {}
+	}
+
+	function isRankScrollSprite(sprite:Dynamic):Bool
+	{
+		if (sprite == null) return false;
+		if (Std.isOfType(sprite, FlxBackdrop)) return true;
+		var keyLower:String = getGraphicKeyLower(sprite);
+		if (keyLower != null && (keyLower.indexOf("rankscroll") != -1 || keyLower.indexOf("ranktext") != -1)) return true;
+		try
+		{
+			var z:Int = sprite.zIndex;
+			if (z == 100 || z == 990) return true;
+		}
+		catch (_:Dynamic) {}
+		return false;
+	}
+
+	function rebuildCache(resultState:Dynamic):Void
+	{
+		var members:Dynamic = resultState.members;
+		if (members == null) return;
+
+		tardlingSprites = [];
+		resultsLogoSprites = [];
+		rankScrollSprites = [];
+		perfectSprites = [];
+		excellentSprites = [];
+		goodSprites = [];
+		greatSprites = [];
+		shitSprites = [];
+
+		var songName:Dynamic = null;
+		try { songName = resultState.songName; } catch (_:Dynamic) {}
+
+		var i:Int = 0;
+		while (i < members.length)
+		{
+			var item:Dynamic = members[i];
+			if (item == null) { i++; continue; }
+
+			if (isRankScrollSprite(item))
+			{
+				pushUnique(rankScrollSprites, item);
+				i++;
+				continue;
+			}
+
+			var keyLower:String = getGraphicKeyLower(item);
+			if (keyLower == null) { i++; continue; }
+
+			if (keyLower.indexOf("results-ivan4k") != -1)
+			{
+				if (keyLower.indexOf("resultsperfect/perfect") != -1) pushUnique(perfectSprites, item);
+				else if (keyLower.indexOf("resultsexcellent/excellent") != -1) pushUnique(excellentSprites, item);
+				else if (keyLower.indexOf("resultsgood/good") != -1) pushUnique(goodSprites, item);
+				else if (keyLower.indexOf("resultsgreat/great") != -1) pushUnique(greatSprites, item);
+				else if (keyLower.indexOf("resultsshit/shit") != -1) pushUnique(shitSprites, item);
+			}
+			else if (isResultsLogoLower(keyLower))
+				pushUnique(resultsLogoSprites, item);
+
+			if (keyLower.indexOf("tardlingspritesheet") != -1 || isSongNameSprite(item, songName))
+				pushUnique(tardlingSprites, item);
+
+			i++;
+		}
+
+		if (songName != null)
+			pushUnique(tardlingSprites, songName);
+
+		ensureShaders();
+		applyShaderToTardling();
+		applyShaderToLogo();
+	}
+
+	function isSongNameSprite(sprite:Dynamic, songName:Dynamic):Bool
+	{
+		if (sprite == null) return false;
+		if (songName != null && sprite == songName) return true;
+		try
+		{
+			var z:Int = sprite.zIndex;
+			var a:Float = sprite.angle;
+			if (z == RESULT_TARDLING_Z && a < -1.0) return true;
+		}
+		catch (_:Dynamic) {}
+		return false;
+	}
+
+	function isResultsLogoLower(keyLower:String):Bool
+	{
+		if (keyLower == null) return false;
+		if (keyLower.indexOf("resultscreen/results") == -1) return false;
+		if (keyLower.indexOf("results-ivan4k") != -1) return false;
+		if (keyLower.indexOf("results-pico") != -1) return false;
+		if (keyLower.indexOf("results-bf") != -1) return false;
+		return true;
+	}
+
+	function getGraphicKeyLower(sprite:Dynamic):String
+	{
+		if (sprite == null) return null;
+		try
+		{
+			var g:Dynamic = sprite.graphic;
+			if (g == null) return null;
+			var key:String = Std.string(g.key);
+			if (key == null) return null;
+			return key.toLowerCase();
+		}
+		catch (_:Dynamic) { return null; }
+	}
+
+	function pushUnique(list:Array<Dynamic>, sprite:Dynamic):Void
+	{
+		if (list == null || sprite == null) return;
+		var i:Int = list.length - 1;
+		while (i >= 0)
+		{
+			if (list[i] == sprite) return;
+			i--;
+		}
+		list.push(sprite);
+	}
+
+	function hideRankScrolls():Void
+	{
+		var i:Int = 0;
+		while (i < rankScrollSprites.length)
+		{
+			var sprite:Dynamic = rankScrollSprites[i];
+			if (sprite != null)
+			{
+				try
+				{
+					if (sprite.visible) sprite.visible = false;
+					if (sprite.alpha != 0.0) sprite.alpha = 0.0;
+				}
+				catch (_:Dynamic) {}
+			}
+			i++;
+		}
+	}
+
+	function hideRankScrollsDynamic(resultState:Dynamic):Void
+	{
+		if (resultState == null) return;
+		var members:Dynamic = resultState.members;
+		if (members == null) return;
+		var i:Int = 0;
+		while (i < members.length)
+		{
+			var item:Dynamic = members[i];
+			if (item != null && isRankScrollSprite(item))
+			{
+				try
+				{
+					item.visible = false;
+					item.alpha = 0.0;
+				}
+				catch (_:Dynamic) {}
+				pushUnique(rankScrollSprites, item);
+			}
+			i++;
+		}
+	}
+
+	function ensureShaders():Void
+	{
+		if (tardlingTintShader == null)
+		{
+			tardlingTintShader = new AdjustColorShader();
+			tardlingTintShader.hue = RESULT_TARDLING_HUE;
+			tardlingTintShader.saturation = RESULT_TARDLING_SAT;
+			tardlingTintShader.brightness = RESULT_TARDLING_BRI;
+			tardlingTintShader.contrast = RESULT_TARDLING_CON;
+		}
+		if (resultsLogoTintShader == null)
+		{
+			resultsLogoTintShader = new AdjustColorShader();
+			resultsLogoTintShader.hue = -118;
+			resultsLogoTintShader.saturation = -20;
+			resultsLogoTintShader.brightness = -2;
+			resultsLogoTintShader.contrast = 4;
+		}
+	}
+
+	function applyShaders():Void
+	{
+		applyShaderToTardling();
+		applyShaderToLogo();
+	}
+
+	function applyShaderToTardling():Void
+	{
+		var i:Int = 0;
+		while (i < tardlingSprites.length)
+		{
+			var sprite:Dynamic = tardlingSprites[i];
+			if (sprite != null)
+			{
+				try
+				{
+					sprite.color = 0xFFFFFFFF;
+					sprite.shader = tardlingTintShader;
+				}
+				catch (_:Dynamic) {}
+			}
+			i++;
+		}
+		try
+		{
+			if (currentResultState != null && currentResultState.songName != null)
+			{
+				currentResultState.songName.color = 0xFFFFFFFF;
+				currentResultState.songName.shader = tardlingTintShader;
+			}
+		}
+		catch (_:Dynamic) {}
+	}
+
+	function applyShaderToLogo():Void
+	{
+		var i:Int = 0;
+		while (i < resultsLogoSprites.length)
+		{
+			var rs:Dynamic = resultsLogoSprites[i];
+			if (rs != null)
+			{
+				try
+				{
+					rs.color = 0xFFFFFFFF;
+					rs.shader = resultsLogoTintShader;
+				}
+				catch (_:Dynamic) {}
+			}
+			i++;
+		}
+	}
+
+	function applyPerfectSlideIn(elapsed:Float):Void
+	{
+		var i:Int = 0;
+		while (i < perfectSprites.length)
+		{
+			var sprite:Dynamic = perfectSprites[i];
+			if (sprite != null && sprite.visible)
+			{
+				setIdleFps(sprite, RESULT_PERFECT_IDLE_FPS);
+				var st = getSlideState(perfectSlideStates, sprite);
+				if (st == null)
+				{
+					st = { sprite: sprite, init: false, done: false, targetX: 0.0, startX: 0.0, timer: 0.0 };
+					perfectSlideStates.push(st);
+				}
+				if (!st.done) doSlideX(st, elapsed, RESULT_PERFECT_SLIDE_DISTANCE, RESULT_PERFECT_SLIDE_TIME, RESULT_PERFECT_SLIDE_BACK);
+			}
+			i++;
+		}
+	}
+
+	function applyExcellentSlideIn(elapsed:Float):Void
+	{
+		var i:Int = 0;
+		while (i < excellentSprites.length)
+		{
+			var sprite:Dynamic = excellentSprites[i];
+			if (sprite != null && sprite.visible)
+			{
+				setIdleFps(sprite, RESULT_EXCELLENT_IDLE_FPS);
+				var st = getSlideState(excellentSlideStates, sprite);
+				if (st == null)
+				{
+					st = { sprite: sprite, init: false, done: false, targetY: 0.0, startY: 0.0, timer: 0.0 };
+					excellentSlideStates.push(st);
+				}
+				if (!st.done) doSlideY(st, elapsed, RESULT_EXCELLENT_SLIDE_DISTANCE, RESULT_EXCELLENT_SLIDE_TIME, RESULT_EXCELLENT_SLIDE_BACK);
+			}
+			i++;
+		}
+	}
+
+	function applyGoodSlideIn(elapsed:Float):Void
+	{
+		var i:Int = 0;
+		while (i < goodSprites.length)
+		{
+			var sprite:Dynamic = goodSprites[i];
+			if (sprite != null && sprite.visible)
+			{
+				setIdleFps(sprite, RESULT_GOOD_IDLE_FPS);
+				var st = getSlideState(goodSlideStates, sprite);
+				if (st == null)
+				{
+					st = { sprite: sprite, init: false, done: false, targetY: 0.0, startY: 0.0, timer: 0.0 };
+					goodSlideStates.push(st);
+				}
+				if (!st.done) doSlideY(st, elapsed, RESULT_GOOD_SLIDE_DISTANCE, RESULT_GOOD_SLIDE_TIME, RESULT_GOOD_SLIDE_BACK);
+			}
+			i++;
+		}
+	}
+
+	function applyGreatSlideIn(elapsed:Float):Void
+	{
+		var i:Int = 0;
+		while (i < greatSprites.length)
+		{
+			var sprite:Dynamic = greatSprites[i];
+			if (sprite != null && sprite.visible)
+			{
+				setIdleFps(sprite, RESULT_GREAT_IDLE_FPS);
+				var st = getSlideState(greatSlideStates, sprite);
+				if (st == null)
+				{
+					st = { sprite: sprite, init: false, done: false, targetX: 0.0, startX: 0.0, timer: 0.0 };
+					greatSlideStates.push(st);
+				}
+				if (!st.done) doSlideX(st, elapsed, RESULT_GREAT_SLIDE_DISTANCE, RESULT_GREAT_SLIDE_TIME, RESULT_GREAT_SLIDE_BACK, true);
+			}
+			i++;
+		}
+	}
+
+	function applyShitSlideIn(elapsed:Float):Void
+	{
+		var i:Int = 0;
+		while (i < shitSprites.length)
+		{
+			var sprite:Dynamic = shitSprites[i];
+			if (sprite != null && sprite.visible)
+			{
+				setIdleFps(sprite, RESULT_SHIT_IDLE_FPS);
+				var st = getSlideState(shitSlideStates, sprite);
+				if (st == null)
+				{
+					st = { sprite: sprite, init: false, done: false, targetY: 0.0, startY: 0.0, timer: 0.0 };
+					shitSlideStates.push(st);
+				}
+				if (!st.done) doSlideY(st, elapsed, RESULT_SHIT_SLIDE_DISTANCE, RESULT_SHIT_SLIDE_TIME, RESULT_SHIT_SLIDE_BACK);
+			}
+			i++;
+		}
+	}
+
+	function setIdleFps(sprite:Dynamic, fps:Int):Void
+	{
+		if (sprite == null) return;
+		try
+		{
+			if (sprite.animation == null || sprite.animation.curAnim == null) return;
+			if (Std.string(sprite.animation.curAnim.name).toLowerCase() == "idle")
+				sprite.animation.curAnim.frameRate = fps;
+		}
+		catch (_:Dynamic) {}
+	}
+
+	function doSlideX(st:Dynamic, elapsed:Float, dist:Float, time:Float, back:Float, fromRight:Bool = false):Void
+	{
+		if (!st.init)
+		{
+			st.targetX = st.sprite.x;
+			st.startX = fromRight ? st.targetX + dist : st.targetX - dist;
+			st.timer = 0.0;
+			st.sprite.x = st.startX;
+			st.init = true;
+		}
+		st.timer += elapsed;
+		var t:Float = st.timer / time;
+		if (t >= 1.0) { t = 1.0; st.done = true; }
+		st.sprite.x = st.startX + (st.targetX - st.startX) * easeOutBack(t, back);
+	}
+
+	function doSlideY(st:Dynamic, elapsed:Float, dist:Float, time:Float, back:Float):Void
+	{
+		if (!st.init)
+		{
+			st.targetY = st.sprite.y;
+			st.startY = st.targetY + dist;
+			st.timer = 0.0;
+			st.sprite.y = st.startY;
+			st.init = true;
+		}
+		st.timer += elapsed;
+		var t:Float = st.timer / time;
+		if (t >= 1.0) { t = 1.0; st.done = true; }
+		st.sprite.y = st.startY + (st.targetY - st.startY) * easeOutBack(t, back);
+	}
+
+	function getSlideState(states:Array<Dynamic>, sprite:Dynamic):Dynamic
+	{
+		if (sprite == null || states == null) return null;
+		var i:Int = 0;
+		while (i < states.length)
+		{
+			if (states[i] != null && states[i].sprite == sprite) return states[i];
+			i++;
+		}
+		return null;
+	}
+
+	function easeOutBack(t:Float, s:Float):Float
+	{
+		var u = t - 1;
+		return (u * u * ((s + 1) * u + s) + 1);
+	}
+}

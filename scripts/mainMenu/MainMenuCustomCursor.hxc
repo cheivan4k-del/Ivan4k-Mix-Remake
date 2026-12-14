@@ -1,0 +1,147 @@
+import funkin.modding.module.Module;
+import flixel.FlxG;
+import openfl.display.BitmapData;
+import funkin.ui.mainmenu.MainMenuState;
+import funkin.save.Save;
+
+class MainMenuCursor extends Module
+{
+  public static inline var MAINMENU_EXTRAS_KEY:String = "ivan4kMix.mainMenuExtras";
+    var cursorActive:Bool = false;
+    var grabCursor:BitmapData = null;
+    var grabbingCursor:BitmapData = null;
+    var mousePressed:Bool = false;
+    var prevInMenu:Bool = false;
+    var isMobile:Bool = false;
+    
+    public function new()
+    {
+        super("MainMenuCursor");
+        
+        // РћРїСЂРµРґРµР»СЏРµРј РјРѕР±РёР»СЊРЅСѓСЋ РїР»Р°С‚С„РѕСЂРјСѓ
+        #if mobile
+        isMobile = true;
+        trace("MainMenuCursor: Mobile platform detected - cursor disabled");
+        #else
+        isMobile = false;
+        trace("MainMenuCursor: Desktop platform detected - cursor enabled");
+        #end
+    }
+    
+    function checkMainMenu():Bool
+    {
+        if (!Std.isOfType(FlxG.state, MainMenuState)) return false;
+        if (FlxG.state.subState != null) return false;
+        return true;
+    }
+    
+    function flipBitmap(original:BitmapData):BitmapData
+    {
+        var w:Int = original.width;
+        var h:Int = original.height;
+        var flipped:BitmapData = new BitmapData(w, h, true, 0x00000000);
+        var y:Int = 0;
+        while (y < h)
+        {
+            var x:Int = 0;
+            while (x < w)
+            {
+                var srcX:Int = w - 1 - x;
+                flipped.setPixel32(x, y, original.getPixel32(srcX, y));
+                x++;
+            }
+            y++;
+        }
+        return flipped;
+    }
+    
+  function isMainMenuExtrasEnabled():Bool
+  {
+    if (Save.instance == null || Save.instance.modOptions == null) return true;
+
+    var raw:Dynamic = null;
+    try { raw = Save.instance.modOptions.get(MAINMENU_EXTRAS_KEY); } catch (_:Dynamic) {}
+
+    var s:String = "";
+    try { s = ("" + raw).toLowerCase(); } catch (_:Dynamic) {}
+    if (s == "hidden" || s == "off" || s == "disabled" || s == "false" || s == "0") return false;
+
+    return true;
+  }
+
+    override function onUpdate(event):Void
+    {
+        super.onUpdate(event);
+
+        if (!isMainMenuExtrasEnabled())
+        {
+          if (cursorActive)
+          {
+          try { FlxG.mouse.unload(); } catch (_:Dynamic) {}
+          try { FlxG.mouse.visible = false; } catch (_:Dynamic) {}
+          try { FlxG.mouse.useSystemCursor = false; } catch (_:Dynamic) {}
+          }
+          cursorActive = false;
+          mousePressed = false;
+          prevInMenu = false;
+          return;
+        }
+
+        
+        // Р•СЃР»Рё РјРѕР±РёР»СЊРЅР°СЏ РїР»Р°С‚С„РѕСЂРјР° - РЅРёС‡РµРіРѕ РЅРµ РґРµР»Р°РµРј
+        if (isMobile) return;
+        
+        var inMenu:Bool = checkMainMenu();
+        
+        if (inMenu && !prevInMenu)
+        {
+            loadCursors();
+            cursorActive = true;
+            mousePressed = false;
+            FlxG.mouse.load(grabCursor);
+            FlxG.mouse.visible = true;
+            trace("MainMenuCursor: show cursor");
+        }
+        
+        if (!inMenu && prevInMenu)
+        {
+            FlxG.mouse.unload();
+            FlxG.mouse.visible = false;
+            FlxG.mouse.useSystemCursor = false;
+            cursorActive = false;
+            mousePressed = false;
+            trace("MainMenuCursor: hide cursor");
+        }
+        
+        prevInMenu = inMenu;
+        
+        if (!cursorActive) return;
+        if (!inMenu) return;
+        if (grabCursor == null) return;
+        if (grabbingCursor == null) return;
+        
+        var nowPressed:Bool = FlxG.mouse.pressed;
+        if (nowPressed != mousePressed)
+        {
+            mousePressed = nowPressed;
+            if (mousePressed)
+            {
+                FlxG.mouse.load(grabbingCursor);
+            }
+            else
+            {
+                FlxG.mouse.load(grabCursor);
+            }
+            FlxG.mouse.visible = true;
+        }
+    }
+    
+    function loadCursors():Void
+    {
+        var grabRaw:BitmapData = FlxG.bitmap.add(Paths.image("mainmenu/cursorGrab")).bitmap;
+        var grabbingRaw:BitmapData = FlxG.bitmap.add(Paths.image("mainmenu/cursorGrabbing")).bitmap;
+        grabCursor = flipBitmap(grabRaw);
+        grabbingCursor = flipBitmap(grabbingRaw);
+        trace("MainMenuCursor: cursors loaded and flipped");
+    }
+}

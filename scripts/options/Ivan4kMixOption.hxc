@@ -1,0 +1,183 @@
+import funkin.modding.module.ScriptedModule;
+import funkin.modding.PolymodHandler;
+import funkin.ui.options.OptionsState;
+import funkin.ui.options.PreferencesMenu;
+import funkin.save.Save;
+import flixel.FlxG;
+
+class Ivan4kMixOption extends ScriptedModule
+{
+  public static inline var OPTION_LABEL:String = "IVAN MIX";
+  public static inline var IVAN_PAGE:String = "ivanMix";
+  public static inline var SELECTOR_LABEL:String = "Title Screen";
+  public static inline var SELECTOR_DESC:String = "Choose which title screen to use: Ivan4k (or Darina, if that mod is installed), or the normal one.";
+
+  public static inline var TITLE_OPTION_KEY:String = "darinaMix.titleScreen";
+  public static inline var MODE_IVAN4K:String = "Ivan4k";
+  public static inline var MODE_DARINA:String = "Darina";
+  public static inline var MODE_NORMAL:String = "Normal";
+
+  public function new()
+  {
+    super("ivan4k-mix-option");
+  }
+
+  override function onStateChangeEnd(event)
+  {
+    super.onStateChangeEnd(event);
+    if (!Std.isOfType(event.targetState, OptionsState)) return;
+
+    var state = event.targetState;
+    var options:Dynamic = null;
+    try { options = state.optionsCodex.pages.get('options'); } catch (_:Dynamic) { options = null; }
+    if (options == null) return;
+
+    // Add the "IVAN MIX" button to the main settings list (idempotent).
+    ensureIvanButton(options);
+
+    // Make sure the dedicated page exists, then put the title screen selector on it.
+    var ivanMenu:Dynamic = getIvanPage(state);
+    if (ivanMenu == null) return;
+
+    addTitleSelector(ivanMenu);
+  }
+
+  function ensureIvanButton(options:Dynamic):Void
+  {
+    var alreadyAdded:Bool = false;
+    try { alreadyAdded = (options.__Field('__ivan4kMixButtonAdded', false) == true); } catch (_:Dynamic) { alreadyAdded = false; }
+    if (alreadyAdded) return;
+    try { options.__SetField('__ivan4kMixButtonAdded', true, false); } catch (_:Dynamic) {}
+
+    // Insert right before EXIT, same way Darina Mix does it.
+    var exit:Dynamic = null;
+    try { exit = options.items.members[options.items.length - 1]; } catch (_:Dynamic) { exit = null; }
+    if (exit == null) return;
+
+    try { exit.y += 100; } catch (_:Dynamic) {}
+    try { options.items.remove(exit); } catch (_:Dynamic) {}
+
+    var ivanItem:Dynamic = null;
+    try
+    {
+      ivanItem = options.items.createItem(0, exit.y - 100, OPTION_LABEL, 'bold',
+        () -> options.onSwitch.dispatch(IVAN_PAGE));
+    }
+    catch (_:Dynamic) { ivanItem = null; }
+
+    if (ivanItem != null)
+    {
+      try { ivanItem.x = (FlxG.width - ivanItem.width) * 0.5; } catch (_:Dynamic) {}
+    }
+
+    try { options.items.add(exit); } catch (_:Dynamic) {}
+    try { for (label in options.items) label.y -= 75; } catch (_:Dynamic) {}
+  }
+
+  // Get (or create, if this is the first module to run) the dedicated IVAN MIX page.
+  function getIvanPage(state:Dynamic):Dynamic
+  {
+    var codex:Dynamic = null;
+    try { codex = state.optionsCodex; } catch (_:Dynamic) { codex = null; }
+    if (codex == null) return null;
+
+    var page:Dynamic = null;
+    try { page = codex.pages.get(IVAN_PAGE); } catch (_:Dynamic) { page = null; }
+    if (page != null) return page;
+
+    page = null;
+    try { page = codex.addPage(IVAN_PAGE, new PreferencesMenu()); } catch (_:Dynamic) { page = null; }
+    if (page == null) return null;
+
+    try { page.onExit.add(() -> codex.switchPage('options')); } catch (_:Dynamic) {}
+    try { page.preferenceDesc = []; } catch (_:Dynamic) {}
+    try { for (shit in page.items) shit.destroy(); } catch (_:Dynamic) {}
+    try { for (shit in page.preferenceItems) shit.destroy(); } catch (_:Dynamic) {}
+    try { page.items.clear(); } catch (_:Dynamic) {}
+    try { page.preferenceItems.clear(); } catch (_:Dynamic) {}
+    try { page.preferenceDesc = []; } catch (_:Dynamic) {}
+
+    return page;
+  }
+
+  function addTitleSelector(ivanMenu:Dynamic):Void
+  {
+    var alreadyAdded:Bool = false;
+    try { alreadyAdded = (ivanMenu.__Field('__ivan4kMixTitleAdded', false) == true); } catch (_:Dynamic) { alreadyAdded = false; }
+    if (alreadyAdded) return;
+    try { ivanMenu.__SetField('__ivan4kMixTitleAdded', true, false); } catch (_:Dynamic) {}
+
+    var hasDarina:Bool = isDarinaModLoaded();
+
+    // Darina is only selectable when the Darina Mix mod is actually installed.
+    var values:Map<String, String> = hasDarina
+      ? [MODE_IVAN4K => MODE_IVAN4K, MODE_DARINA => MODE_DARINA, MODE_NORMAL => MODE_NORMAL]
+      : [MODE_IVAN4K => MODE_IVAN4K, MODE_NORMAL => MODE_NORMAL];
+
+    var current = getSavedMode(hasDarina);
+
+    // If the save still points at Darina but the mod is gone, write the fallback back.
+    if (!hasDarina && current == MODE_DARINA)
+    {
+      current = MODE_NORMAL;
+      setSavedMode(MODE_NORMAL);
+    }
+
+    try
+    {
+      ivanMenu.createPrefItemEnum(SELECTOR_LABEL, SELECTOR_DESC, values,
+        function(key:String, value:String):Void
+        {
+          setSavedMode(key);
+        },
+        current);
+    }
+    catch (_:Dynamic) {}
+
+    try
+    {
+      var descObj:Dynamic = ivanMenu.__Field('itemDesc', false);
+      if (descObj != null) descObj.text = SELECTOR_DESC;
+    }
+    catch (_:Dynamic) {}
+  }
+
+  static function isDarinaModLoaded():Bool
+  {
+    try
+    {
+      if (PolymodHandler.loadedModIds.indexOf('Darina-Mix') >= 0) return true;
+      if (PolymodHandler.loadedModDirs.indexOf('Darina-Mix') >= 0) return true;
+    }
+    catch (_:Dynamic) {}
+    return false;
+  }
+
+  static function getSavedMode(hasDarina:Bool):String
+  {
+    if (Save.instance == null || Save.instance.modOptions == null) return MODE_NORMAL;
+
+    var raw:Dynamic = null;
+    try { raw = Save.instance.modOptions.get(TITLE_OPTION_KEY); } catch (_:Dynamic) { raw = null; }
+
+    var s:String = null;
+    try { s = '' + raw; } catch (_:Dynamic) { s = null; }
+
+    if (s == MODE_IVAN4K) return MODE_IVAN4K;
+    if (s == MODE_NORMAL) return MODE_NORMAL;
+    if (s == MODE_DARINA && hasDarina) return MODE_DARINA;
+    return MODE_NORMAL;
+  }
+
+  static function setSavedMode(value:String):Void
+  {
+    if (Save.instance == null || Save.instance.modOptions == null) return;
+
+    try
+    {
+      Save.instance.modOptions.set(TITLE_OPTION_KEY, value);
+      Save.instance.flush();
+    }
+    catch (_:Dynamic) {}
+  }
+}

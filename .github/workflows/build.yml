@@ -1,0 +1,98 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch submodules
+        run: |
+          set -e
+          if [ -f .gitmodules ]; then
+            for k in $(git config -f .gitmodules --name-only --get-regexp '\.path$'); do
+              n=${k%.path}
+              p=$(git config -f .gitmodules --get "$k")
+              u=$(git config -f .gitmodules --get "$n.url")
+              if [ -z "$(ls -A "$p" 2>/dev/null)" ]; then
+                rm -rf "$p"
+                git clone --depth 1 --recursive "$u" "$p"
+              fi
+            done
+            J=app_mt/src/main/jni
+            if [ -f "$J/CMakeLists.txt" ]; then
+              for k in $(git config -f .gitmodules --name-only --get-regexp '\.path$'); do
+                p=$(git config -f .gitmodules --get "$k")
+                if grep -q "add_subdirectory($p)" "$J/CMakeLists.txt" && [ ! -e "$J/$p" ]; then
+                  ln -s "../../../../$p" "$J/$p"
+                fi
+              done
+            fi
+          fi
+      - name: Get LTW
+        if: hashFiles('app_mt/build.gradle') != '' && hashFiles('app_mt/libs/ltw-release.aar') == ''
+        uses: dawidd6/action-download-artifact@v6
+        continue-on-error: true
+        with:
+          repo: MojoLauncher/LTW
+          workflow: android.yml
+          workflow_conclusion: success
+          name: output-aar
+          path: app_mt/libs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.5
+      - name: Build
+        run: |
+          chmod +x gradlew 2>/dev/null || true
+          if [ -f gradlew ]; then G=./gradlew; else G=gradle; fi
+          F=$(grep -rlsE '^[[:space:]]*full[[:space:]]*\{' --include='build.gradle*' . | head -n 1 || true)
+          if [ -n "$F" ]; then
+            D=$(dirname "$F"); D=${D#./}
+            if [ "$D" = "." ]; then T=assembleFullDebug; else T=":${D//\//:}:assembleFullDebug"; fi
+          else
+            T=assembleDebug
+          fi
+          echo "Task: $T"
+          $G $T --no-daemon
+      - name: Find APK
+        run: |
+          LIST=$(find . -path '*build/outputs/apk/*' -name '*.apk' | grep -i debug || true)
+          APK=$(echo "$LIST" | grep -vi noruntime | head -n 1 || true)
+          [ -n "$APK" ] || APK=$(echo "$LIST" | head -n 1)
+          test -n "$APK" || { echo "::error::APK not found"; exit 1; }
+          echo "APK: $APK"
+          cp "$APK" /tmp/app.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: /tmp/app.apk
+          retention-days: 7
+      - name: Save APK
+        run: |
+          SZ=$(stat -c%s /tmp/app.apk)
+          if [ "$SZ" -gt 99000000 ]; then
+            echo "::error::APK $SZ bytes, GitHub does not accept files over 100 MB in a branch. Download it from the Artifacts of this run."
+            exit 1
+          fi
+          git config user.name github-actions
+          git config user.email actions@github.com
+          if git ls-remote --exit-code origin refs/heads/apk-builds; then
+            git fetch --depth=1 origin apk-builds
+            git checkout -f -B apk-builds FETCH_HEAD
+          else
+            git checkout --orphan apk-builds
+            git rm -rfq .
+          fi
+          mkdir -p "builds"
+          cp /tmp/app.apk "builds/Ivan4k-Mix-Remake-${{ github.run_number }}.apk"
+          git add -f "builds/Ivan4k-Mix-Remake-${{ github.run_number }}.apk"
+          git commit -qm "APK ${{ github.run_number }}"
+          git push origin HEAD:apk-builds

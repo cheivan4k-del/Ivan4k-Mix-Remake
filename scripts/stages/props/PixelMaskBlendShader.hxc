@@ -1,0 +1,96 @@
+import flixel.addons.display.FlxRuntimeShader;
+import openfl.display.BitmapData;
+
+class PixelMaskBlendShader extends FlxRuntimeShader
+{
+  public function new(maskLibrary:String = 'week6')
+  {
+    var fragText:String = null;
+
+    try
+    {
+      fragText = Assets.getText(Paths.frag('pixelMaskBlend', maskLibrary));
+    }
+    catch (e1:Dynamic)
+    {
+    }
+
+    if (fragText == null || fragText == '')
+    {
+      fragText = Assets.getText(Paths.frag('pixelMaskBlend'));
+    }
+
+    super(fragText);
+
+    setBaseFrame(0, 0, 1, 1);
+    setMaskFrame(0, 0, 1, 1);
+    setMaskEnabled(false);
+    setMaskAlpha(0.6);
+    setMaskHue(0);
+    setMaskBrightness(0);
+    setMaskTint(0xFFFFFFFF);
+    setCharacterAdjust(0, 0, 0, 0);
+    setBypass(false);
+  }
+
+  public function setMaskTexture(maskBitmap:BitmapData):Void
+  {
+    this.setBitmapData('uMaskTex', maskBitmap);
+  }
+
+  public function setMaskEnabled(value:Bool):Void
+  {
+    this.setFloat('uMaskEnabled', value ? 1.0 : 0.0);
+  }
+
+  public function setBypass(value:Bool):Void
+  {
+    this.setFloat('uBypass', value ? 1.0 : 0.0);
+  }
+
+  public function setMaskAlpha(value:Float):Void
+  {
+    this.setFloat('uMaskAlpha', value);
+  }
+
+  public function setMaskHue(value:Float):Void
+  {
+    this.setFloat('uMaskHue', value);
+  }
+
+  public function setMaskBrightness(value:Float):Void
+  {
+    this.setFloat('uMaskBrightness', value);
+  }
+
+  public function setMaskTint(color:Int):Void
+  {
+    this.setFloat('uMaskTintR', ((color >> 16) & 0xFF) / 255.0);
+    this.setFloat('uMaskTintG', ((color >> 8) & 0xFF) / 255.0);
+    this.setFloat('uMaskTintB', (color & 0xFF) / 255.0);
+  }
+
+  public function setCharacterAdjust(brightness:Float, hue:Float, contrast:Float, saturation:Float):Void
+  {
+    this.setFloat('uCharBrightness', brightness);
+    this.setFloat('uCharHue', hue);
+    this.setFloat('uCharContrast', contrast);
+    this.setFloat('uCharSaturation', saturation);
+  }
+
+  public function setBaseFrame(l:Float, t:Float, r:Float, b:Float):Void
+  {
+    this.setFloat('uBaseL', l);
+    this.setFloat('uBaseT', t);
+    this.setFloat('uBaseR', r);
+    this.setFloat('uBaseB', b);
+  }
+
+  public function setMaskFrame(l:Float, t:Float, r:Float, b:Float):Void
+  {
+    this.setFloat('uMaskL', l);
+    this.setFloat('uMaskT', t);
+    this.setFloat('uMaskR', r);
+    this.setFloat('uMaskB', b);
+  }
+}

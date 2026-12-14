@@ -1,0 +1,322 @@
+import flixel.FlxSprite;
+import funkin.Conductor;
+import funkin.play.PlayState;
+import funkin.play.event.ScriptedSongEvent;
+
+class DadbattleWhiteFlashEvent extends ScriptedSongEvent
+{
+  public function new()
+  {
+    super('DadbattleWhiteFlash', {
+      processOldEvents: true
+    });
+  }
+
+  var flashOverlay:FlxSprite;
+  var flashActive:Bool = false;
+  var flashTimer:Float = 0.0;
+  var flashDuration:Float = 0.14;
+  var flashStartAlpha:Float = 0.95;
+  var flashAttack:Float = 0.08; // 0..0.45 portion of duration
+
+  // Seek/skip safety: avoid weird stacked flashes right after timeline jumps.
+  var hasSongPosSample:Bool = false;
+  var lastSongPosMs:Float = 0.0;
+  var seekGuardTimer:Float = 0.0;
+  static inline var SEEK_JUMP_THRESHOLD_MS:Float = 350.0;
+  static inline var SEEK_GUARD_SEC:Float = 0.08;
+
+  function shouldRun():Bool
+  {
+    var ps = PlayState.instance;
+    if (ps == null) return false;
+
+    try
+    {
+      if (ps.currentSong == null || ps.currentSong.id != 'dadbattle') return false;
+      if (ps.currentVariation != 'ivan4k') return false;
+    }
+    catch (_:Dynamic)
+    {
+      return false;
+    }
+
+    return true;
+  }
+
+  function ensureOverlay():Void
+  {
+    var ps = PlayState.instance;
+    if (ps == null) return;
+
+    // Recreate overlay if old reference became stale after retry/state rebuild.
+    if (flashOverlay != null)
+    {
+      var stale:Bool = false;
+      try { stale = !flashOverlay.exists; } catch (_:Dynamic) { stale = true; }
+      if (!stale)
+      {
+        try
+        {
+          if (flashOverlay.cameras == null || flashOverlay.cameras.length == 0)
+          {
+            if (ps.camHUD != null) flashOverlay.cameras = [ps.camHUD];
+          }
+        }
+        catch (_2:Dynamic) {}
+        return;
+      }
+      flashOverlay = null;
+    }
+
+    flashOverlay = new FlxSprite(0, 0);
+    flashOverlay.makeGraphic(1, 1, 0xFFFFFFFF);
+    flashOverlay.scrollFactor.set(0, 0);
+    flashOverlay.alpha = 0.0;
+    flashOverlay.visible = false;
+    flashOverlay.zIndex = 999999;
+    try
+    {
+      if (ps.camHUD != null) flashOverlay.cameras = [ps.camHUD];
+    }
+    catch (_:Dynamic) {}
+    try { ps.add(flashOverlay); } catch (_2:Dynamic) {}
+  }
+
+  function resizeOverlay():Void
+  {
+    if (flashOverlay == null) return;
+    var ps = PlayState.instance;
+    if (ps == null) return;
+
+    var w:Int = 1920;
+    var h:Int = 1080;
+    try
+    {
+      if (ps.camHUD != null)
+      {
+        w = Std.int(ps.camHUD.width);
+        h = Std.int(ps.camHUD.height);
+      }
+      else if (ps.camGame != null)
+      {
+        w = Std.int(ps.camGame.width);
+        h = Std.int(ps.camGame.height);
+      }
+    }
+    catch (_:Dynamic) {}
+
+    if (w < 2) w = 1920;
+    if (h < 2) h = 1080;
+
+    try
+    {
+      flashOverlay.makeGraphic(w, h, 0xFFFFFFFF);
+      flashOverlay.setPosition(0, 0);
+    }
+    catch (_2:Dynamic) {}
+  }
+
+  function readFloat(data:Dynamic, key:String, defaultValue:Float):Float
+  {
+    if (data == null) return defaultValue;
+    try
+    {
+      var v:Dynamic = data.getFloat(key);
+      if (v == null) return defaultValue;
+      return v;
+    }
+    catch (_:Dynamic) {}
+    return defaultValue;
+  }
+
+  function smoothstep(edge0:Float, edge1:Float, x:Float):Float
+  {
+    if (edge1 <= edge0) return x < edge0 ? 0.0 : 1.0;
+    var t = (x - edge0) / (edge1 - edge0);
+    if (t < 0) t = 0;
+    if (t > 1) t = 1;
+    return t * t * (3.0 - 2.0 * t);
+  }
+
+  public override function handleEvent(data):Void
+  {
+    if (!shouldRun()) return;
+    // Do NOT block by seek guard here:
+    // if user skips exactly to this event time, it must still fire.
+
+    ensureOverlay();
+    resizeOverlay();
+    if (flashOverlay == null) return;
+
+    flashStartAlpha = readFloat(data, 'strength', 0.95);
+    flashDuration = readFloat(data, 'duration', 0.14);
+    flashAttack = readFloat(data, 'attack', 0.08);
+
+    if (flashStartAlpha < 0) flashStartAlpha = 0;
+    if (flashStartAlpha > 1) flashStartAlpha = 1;
+    if (flashDuration < 0.02) flashDuration = 0.02;
+    if (flashDuration > 2.0) flashDuration = 2.0;
+    if (flashAttack < 0.0) flashAttack = 0.0;
+    if (flashAttack > 0.45) flashAttack = 0.45;
+
+    // If events get stacked, restart flash cleanly with strongest settings.
+    if (flashActive)
+    {
+      flashStartAlpha = Math.max(flashStartAlpha, 0.65);
+      flashDuration = Math.max(flashDuration, 0.06);
+      flashAttack = Math.max(flashAttack, 0.03);
+      flashTimer = 0.0;
+    }
+    else
+    {
+      flashTimer = 0.0;
+      flashActive = true;
+    }
+    flashActive = true;
+
+    flashOverlay.visible = true;
+    flashOverlay.alpha = 0.0;
+  }
+
+  function onUpdate(event:UpdateScriptEvent):Void
+  {
+    super.onUpdate(event);
+    var elapsed:Float = 0.016;
+    try { if (event != null) elapsed = event.elapsed; } catch (_:Dynamic) {}
+    if (elapsed < 0) elapsed = 0.0;
+    if (elapsed > 0.08) elapsed = 0.08; // clamp big frame jumps
+
+    if (seekGuardTimer > 0.0)
+    {
+      seekGuardTimer -= elapsed;
+      if (seekGuardTimer < 0) seekGuardTimer = 0.0;
+    }
+
+    // Detect timeline seeks/skips and reset safely.
+    try
+    {
+      var nowMs:Float = Conductor.instance.songPosition;
+      if (hasSongPosSample)
+      {
+        var d = Math.abs(nowMs - lastSongPosMs);
+        if (d > SEEK_JUMP_THRESHOLD_MS)
+        {
+          hardReset();
+          seekGuardTimer = SEEK_GUARD_SEC;
+        }
+      }
+      lastSongPosMs = nowMs;
+      hasSongPosSample = true;
+    }
+    catch (_:Dynamic) {}
+
+    if (!flashActive) return;
+    if (flashOverlay == null) return;
+
+    flashTimer += elapsed;
+
+    var t:Float = flashTimer / flashDuration;
+    if (t < 0) t = 0;
+    if (t > 1) t = 1;
+
+    // Smooth pulse:
+    // - quick soft rise (attack)
+    // - then smooth decay
+    var attackEdge = flashAttack;
+    var rise = smoothstep(0.0, attackEdge, t);
+    var fall = 1.0 - smoothstep(attackEdge, 1.0, t);
+    var k = rise * fall;
+    if (k < 0) k = 0.0;
+    if (k > 1) k = 1.0;
+
+    flashOverlay.alpha = flashStartAlpha * k;
+    flashOverlay.visible = flashOverlay.alpha > 0.001;
+
+    if (t >= 1.0)
+    {
+      flashActive = false;
+      flashOverlay.alpha = 0.0;
+      flashOverlay.visible = false;
+    }
+  }
+
+  function hardReset():Void
+  {
+    flashActive = false;
+    flashTimer = 0.0;
+    flashDuration = 0.14;
+    flashStartAlpha = 0.95;
+    flashAttack = 0.08;
+    hasSongPosSample = false;
+    lastSongPosMs = 0.0;
+    seekGuardTimer = 0.0;
+    if (flashOverlay != null)
+    {
+      flashOverlay.alpha = 0.0;
+      flashOverlay.visible = false;
+    }
+  }
+
+  function onSongRetry(event:ScriptEvent):Void
+  {
+    super.onSongRetry(event);
+    hardReset();
+  }
+
+  function onGameOver(event:ScriptEvent):Void
+  {
+    super.onGameOver(event);
+    hardReset();
+  }
+
+  function onSongEnd(event:ScriptEvent):Void
+  {
+    super.onSongEnd(event);
+    hardReset();
+  }
+
+  function onDestroy(event:ScriptEvent):Void
+  {
+    super.onDestroy(event);
+    hardReset();
+  }
+
+  public override function getTitle():String
+  {
+    return 'Dadbattle White Flash';
+  }
+
+  public override function getEventSchema()
+  {
+    return [
+      {
+        name: 'strength',
+        title: 'Strength',
+        type: 'float',
+        defaultValue: 0.95,
+        min: 0.0,
+        max: 1.0,
+        step: 0.01
+      },
+      {
+        name: 'duration',
+        title: 'Fade Sec',
+        type: 'float',
+        defaultValue: 0.14,
+        min: 0.02,
+        max: 2.0,
+        step: 0.01
+      },
+      {
+        name: 'attack',
+        title: 'Attack Part',
+        type: 'float',
+        defaultValue: 0.08,
+        min: 0.0,
+        max: 0.45,
+        step: 0.01
+      }
+    ];
+  }
+}

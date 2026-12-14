@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Created with Funkin Packer v0.1.3 https://neeeoo.github.io/funkin-packer/
+-->
+<TextureAtlas imagePath="test.png" width="1162" height="399">
+	<SubTexture name="Nodarina0001" x="1" y="1" width="390" height="397" frameX="-126" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0002" x="1" y="1" width="390" height="397" frameX="-126" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0003" x="391" y="1" width="386" height="397" frameX="-128" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0004" x="391" y="1" width="386" height="397" frameX="-128" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0005" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0006" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0007" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0008" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0009" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0010" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0011" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0012" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0013" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0014" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0015" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0016" x="1" y="1" width="390" height="397" frameX="-126" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0017" x="1" y="1" width="390" height="397" frameX="-126" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0018" x="391" y="1" width="386" height="397" frameX="-128" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0019" x="391" y="1" width="386" height="397" frameX="-128" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0020" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0021" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0022" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0023" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0024" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0025" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0026" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0027" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0028" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0029" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+	<SubTexture name="Nodarina0030" x="777" y="1" width="384" height="397" frameX="-129" frameY="-285" frameWidth="710" frameHeight="700"/>
+</TextureAtlas>

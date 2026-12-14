@@ -1,0 +1,128 @@
+import flixel.FlxG;
+import funkin.play.PlayState;
+import funkin.play.song.Song;
+import funkin.save.Save;
+
+class SouthIvan4kSong extends Song
+{
+    // Переменные для сдвига камеры
+    var camTargetNudgeX:Float = 0.0;
+    var camTargetNudgeY:Float = 0.0;
+    var camCurrentNudgeX:Float = 0.0;
+    var camCurrentNudgeY:Float = 0.0;
+    var camAppliedNudgeX:Float = 0.0;
+    var camAppliedNudgeY:Float = 0.0;
+
+    public function new()
+    {
+        super('south', { variation: 'ivan4k' });
+    }
+
+    function onCreate(event:ScriptEvent):Void
+    {
+        super.onCreate(event);
+    }
+
+    public override function isSongNew(currentDifficulty:String, currentVariation:String):Bool
+    {
+        if (currentVariation == 'ivan4k')
+        {
+            var beaten:Bool = Save.instance.hasBeatenSong(this.id, null, this.variation);
+            return !beaten;
+        }
+        return false;
+    }
+
+    // Сдвиг камеры при попадании по нотам
+    public override function onNoteHit(event:HitNoteScriptEvent):Void
+    {
+        super.onNoteHit(event);
+        
+        if (event == null || event.note == null || event.note.noteData == null) return;
+        if (PlayState.instance == null) return;
+
+        var dir:Int = event.note.noteData.getDirection();
+        var mustHit:Bool = event.note.noteData.getMustHitNote();
+
+        var mult:Float = mustHit ? 1.0 : 0.75;
+        var pushX:Float = 19.0 * mult;
+        var pushY:Float = 14.0 * mult;
+
+        switch (dir)
+        {
+            case 0: camTargetNudgeX -= pushX;
+            case 1: camTargetNudgeY += pushY;
+            case 2: camTargetNudgeY -= pushY;
+            case 3: camTargetNudgeX += pushX;
+            default:
+        }
+
+        if (camTargetNudgeX > 33) camTargetNudgeX = 33;
+        if (camTargetNudgeX < -33) camTargetNudgeX = -33;
+        if (camTargetNudgeY > 25) camTargetNudgeY = 25;
+        if (camTargetNudgeY < -25) camTargetNudgeY = -25;
+    }
+
+    // Плавное возвращение камеры
+    public override function onUpdate(event:UpdateScriptEvent):Void
+    {
+        super.onUpdate(event);
+
+        var ps = PlayState.instance;
+        if (ps == null || ps.cameraFollowPoint == null) return;
+
+        var elapsed = event != null ? event.elapsed : 0.016;
+
+        var targetDecay = elapsed * 6.0;
+        if (targetDecay > 1) targetDecay = 1;
+        camTargetNudgeX += (0 - camTargetNudgeX) * targetDecay;
+        camTargetNudgeY += (0 - camTargetNudgeY) * targetDecay;
+
+        var smooth = elapsed * 10.0;
+        if (smooth > 1) smooth = 1;
+        camCurrentNudgeX += (camTargetNudgeX - camCurrentNudgeX) * smooth;
+        camCurrentNudgeY += (camTargetNudgeY - camCurrentNudgeY) * smooth;
+
+        var dx = camCurrentNudgeX - camAppliedNudgeX;
+        var dy = camCurrentNudgeY - camAppliedNudgeY;
+        ps.cameraFollowPoint.x += dx;
+        ps.cameraFollowPoint.y += dy;
+        camAppliedNudgeX = camCurrentNudgeX;
+        camAppliedNudgeY = camCurrentNudgeY;
+    }
+
+    function clearCameraNudge():Void
+    {
+        var ps = PlayState.instance;
+        if (ps != null && ps.cameraFollowPoint != null)
+        {
+            ps.cameraFollowPoint.x -= camAppliedNudgeX;
+            ps.cameraFollowPoint.y -= camAppliedNudgeY;
+        }
+
+        camTargetNudgeX = 0;
+        camTargetNudgeY = 0;
+        camCurrentNudgeX = 0;
+        camCurrentNudgeY = 0;
+        camAppliedNudgeX = 0;
+        camAppliedNudgeY = 0;
+    }
+
+    public override function onSongRetry(event:ScriptEvent):Void
+    {
+        super.onSongRetry(event);
+        clearCameraNudge();
+    }
+
+    public override function onGameOver(event:ScriptEvent):Void
+    {
+        super.onGameOver(event);
+        clearCameraNudge();
+    }
+
+    public override function onSongEnd(event:ScriptEvent):Void
+    {
+        super.onSongEnd(event);
+        clearCameraNudge();
+    }
+}

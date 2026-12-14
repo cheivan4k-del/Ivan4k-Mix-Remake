@@ -1,0 +1,29 @@
+Ivan4k Mix 2.0.4 — Visual & Menu Update
+
+Adjustment
+
+Week 5 background characters have been re-animated and are now displayed in proper quality.
+
+Adjustment
+
+A new "Ivan Mix" settings menu has been added. The language selection option has been moved there, and a new tab for selecting the title screen has been added.
+
+Adjustment
+
+Clicking the "FNF: Ivan4k Mix" version text in the main menu will now display the latest changes from the Ivan4k_Mix_Changelog.
+
+Bugfix
+
+Fixed an issue where text would freeze when attempting to skip cutscenes during songs.
+
+Addition
+
+Added a click counter for the Ivan4k icon in the main menu (0/100).
+
+Tweak
+
+The gallery icon has been slightly redesigned.
+
+Tweak
+
+The cursor has been recolored to a different shade.

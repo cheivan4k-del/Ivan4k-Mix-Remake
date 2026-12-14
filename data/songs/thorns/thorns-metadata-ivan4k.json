@@ -1,0 +1,26 @@
+{
+  "version": "2.2.4",
+  "timeFormat": "ms",
+  "artist": "BwMiron",
+  "charter": "Tarmich + Ivan4k",
+  "playData": {
+    "stage": "schoolEvilIvan4k",
+    "characters": {
+      "player": "ivan4k-pixel",
+      "girlfriend": "darina-speaker-pixel",
+      "opponent": "spirit",
+      "instrumental": "ivan4k",
+      "altInstrumentals": [],
+      "playerVocals": ["ivan4k"]
+    },
+    "ratings": { "easy": 4, "normal": 5, "hard": 6 },
+    "difficulties": ["easy", "normal", "hard"],
+    "noteStyle": "pixel-ivan4k",
+    "album": "Ivan4kMix1",
+    "previewStart": 0,
+    "previewEnd": 15000
+  },
+  "songName": "Thorns (Ivan4k Mix)",
+  "timeChanges": [{ "d": 4, "n": 4, "t": -1, "bt": [4, 4, 4, 4], "bpm": 190 }],
+  "generatedBy": "Friday Night Funkin'"
+}

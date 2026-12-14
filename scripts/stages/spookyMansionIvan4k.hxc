@@ -1,0 +1,77 @@
+import flixel.FlxG;
+import flixel.math.FlxAngle;
+import funkin.play.PlayState;
+import funkin.play.stage.Stage;
+import funkin.graphics.shaders.DropShadowShader;
+import funkin.play.character.CharacterType;
+import openfl.display.BitmapData;
+import flixel.graphics.FlxGraphic;
+
+class spookyMansionIvan4kStage extends Stage
+{
+	function new()
+	{
+		super('spookyMansionIvan4k');
+	}
+
+	function onCreate(event:ScriptEvent):Void {
+		super.onCreate(event);
+	}
+
+	var tankmanRim:DropShadowShader;
+
+	public function onGameOver(event:ScriptEvent) {
+		super.onGameOver(event);
+		getBoyfriend().shader = null;
+	}
+
+	override function addCharacter(character:BaseCharacter, charType:CharacterType):Void {
+		// Apply the shader automatically to each character as it gets added.
+		super.addCharacter(character, charType);
+		trace('Applied stage shader to ' + character.characterName);
+
+		var rim = new DropShadowShader();
+		rim.color = 0x69FF94;
+		character.shader = rim;
+		rim.attachedSprite = character;
+
+		switch(charType){
+			case CharacterType.BF:
+				rim.angle = -195;
+				rim.setAdjustColor(-46, -38, -25, -20);
+
+				character.animation.onFrameChange.add(function() {
+					if (getBoyfriend() != null)
+					{
+						rim.updateFrameInfo(getBoyfriend().frame);
+					}
+				});
+
+			case CharacterType.GF:
+				rim.angle = 90;
+				rim.setAdjustColor(-46, -38, -25, -20);
+
+				character.animation.onFrameChange.add(function() {
+					rim.updateFrameInfo(getGirlfriend().frame);
+				});
+
+			case CharacterType.DAD:
+				rim.angle = 35;
+				rim.setAdjustColor(-46, -38, -25, -20);
+
+				character.animation.onFrameChange.add(function() {
+					rim.updateFrameInfo(getDad().frame);
+				});
+		}
+	}
+
+	override function buildStage()
+	{
+		super.buildStage();
+	}
+
+	function onUpdate(event:UpdateScriptEvent):Void
+	{
+		super.onUpdate(event);
+	}
+}

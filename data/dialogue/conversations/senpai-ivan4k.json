@@ -1,0 +1,165 @@
+{
+  "version": "1.0.0",
+  "backdrop": {
+    "type": "solid",
+    "fadeTime": 2,
+    "color": "#BFB3DFD8"
+  },
+  "music": {
+    "asset": "Lunchbox-ivan4k",
+    "fadeTime": 2,
+    "looped": true
+  },
+  "outro": {
+    "type": "fade",
+    "fadeTime": 1
+  },
+  "dialogue": [
+    {
+      "speaker": "senpai",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "Ah, another lovely fair maiden, albeit strangely dressed, has graced me with a visit!"
+      ]
+    },
+    {
+      "speaker": "darina-pixel",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "Are you talking to me?"
+      ]
+    },
+    {
+      "speaker": "senpai-bwuh",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "OH MY!"
+      ]
+    },
+    {
+      "speaker": "senpai-bwuh",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "Be careful! there's a monstrosius beast right next to you!"
+      ]
+    },
+    {
+      "speaker": "ivan4k-pixel",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "wha- wait what?"
+      ]
+    },
+    {
+      "speaker": "senpai",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "Here, I'll protect you from this freak of nature."
+      ]
+    },
+    {
+      "speaker": "darina-pixel",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "Exuse me, you're talking to my cosin here!"
+      ]
+    },
+    {
+      "speaker": "senpai",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "Oh..."
+      ]
+    },
+    {
+      "speaker": "senpai",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "Oh well, tell your nitwit to shave all this hair of him."
+      ]
+    },
+    {
+      "speaker": "senpai",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "I might confused him with tibetan mastiff."
+      ]
+    },
+    {
+      "speaker": "ivan4k-pixel",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "But I'm a cat-"
+      ]
+    },
+    {
+      "speaker": "senpai",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "Silence. Allow me to demonstrate proper etiquette..."
+      ]
+    },
+    {
+      "speaker": "senpai",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "Through a song!"
+      ]
+    },
+    {
+      "speaker": "ivan4k-pixel",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "..."
+      ],
+      "speed": 1
+    },
+    {
+      "speaker": "darina-pixel",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "..."
+      ],
+      "speed": 1
+    },
+    {
+      "speaker": "ivan4k-pixel",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-en",
+      "boxAnimation": "speaking",
+      "text": [
+        "Okay."
+      ]
+    }
+  ]
+}

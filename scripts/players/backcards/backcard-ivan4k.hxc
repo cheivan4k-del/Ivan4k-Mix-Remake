@@ -1,0 +1,769 @@
+import funkin.ui.freeplay.backcards.BackingCard;
+import funkin.ui.freeplay.FreeplayState;
+import flixel.FlxSprite;
+import flixel.FlxG;
+import flixel.util.FlxColor;
+import flixel.math.FlxMath;
+import flixel.sound.FlxSound;
+import flixel.tweens.FlxTween;
+import flixel.tweens.FlxEase;
+import funkin.vis.dsp.SpectralAnalyzer;
+import flixel.addons.display.FlxBackdrop;
+import funkin.ui.freeplay.BGScrollingText;
+import funkin.ui.freeplay.charselect.PlayableCharacter;
+import funkin.data.freeplay.player.PlayerRegistry;
+import funkin.Conductor;
+
+class RealtimeVisualizerCard extends BackingCard
+{
+    static inline var IVAN4K_OST_LABEL:String = "IVAN4K OST";
+
+    // ----------------------------
+    // LAYER 1: BG (самый низ)
+    // ----------------------------
+    var bgSprite:FlxSprite;
+    
+    // НАСТРОЙКИ BG
+    public var bgPath:String = "freeplay/backingCards/ivan4k/bg";
+    public var bgAlpha:Float = 1.0;
+    public var bgX:Float = 0;
+    public var bgY:Float = 0;
+    
+    // ----------------------------
+    // LAYER 2: LIGHT (поверх BG, под визуализатором)
+    // ----------------------------
+    var lightSprite:FlxSprite;
+    
+    // НАСТРОЙКИ LIGHT
+    public var lightPath:String = "freeplay/backingCards/ivan4k/light";
+    public var lightAlpha:Float = 1.0;
+    public var lightX:Float = 0;
+    public var lightY:Float = 0;
+    
+    // ----------------------------
+    // LAYER TOP: LIGHT OVERLAY (поверх всего, включая визуализатор)
+    // ----------------------------
+    var lightOverlay:FlxSprite;
+    
+    // НАСТРОЙКИ LIGHT OVERLAY
+    public var lightOverlayAlpha:Float = 1.0;
+    
+    // ----------------------------
+    // LAYER 3: LOWER LOOP (движущийся слой)
+    // ----------------------------
+    var scrollLower:FlxBackdrop;
+    
+    // ----------------------------
+    // LAYER 4: COFFEE LOOP (выше lowerLoop)
+    // ----------------------------
+    var coffeeLoop:FlxBackdrop;
+    
+    // ----------------------------
+    // GRID (движущаяся сетка слева)
+    // ----------------------------
+    var gridOverlay:FlxBackdrop;
+    
+    // ----------------------------
+    // SCROLLING TEXT (как в BoyfriendCard)
+    // ----------------------------
+    var scrollingText:BGScrollingText;
+    
+    // ----------------------------
+    // VISUALIZER (самый верхний слой)
+    // ----------------------------
+    var bars:Array<FlxSprite> = [];
+    var barLevelFiltered:Array<Float> = [];
+    var analyzer:Null<SpectralAnalyzer> = null;
+    var currentSound:Null<FlxSound> = null;
+    var uiSfxBlockTimer:Float = 0;
+    var confirmFlash:FlxSprite;
+    var confirmTriggered:Bool = false;
+    
+    var barCount:Int = 35;
+    var barWidth:Int = 15;
+    var spacing:Int = 5;
+    var maxScale:Float = 10.0;
+    var barBaseScale:Float = 0.01;
+    var barRiseLerp:Float = 0.22;
+    var barFallLerp:Float = 0.18;
+    var uiBlockScale:Float = 0.015;
+    var uiBlockLerp:Float = 0.08;
+    var levelFloor:Float = 0.006;
+    var levelCurve:Float = 0.78;
+    var levelBoost:Float = 1.15;
+    
+    var startX:Float = 0;
+    var startY:Float = 0; // будет вычислено позже
+    var barAlpha:Float = 0.33;
+    
+    var bassFocusBars:Int = 35;
+    var bassMultiplier:Float = 2.05;
+    
+    // Для сохранения начальных позиций баров
+    var barOriginalX:Array<Float> = [];
+    var barOriginalY:Float = 0;
+    
+    // Для beatHit анимации
+    var beatFreq:Int = 1;
+    var beatFreqList:Array<Int> = [1, 2, 4, 8];
+
+    // Freeplay OST text animation for Ivan4k only (this backcard script only loads for ivan4k).
+    var ostColorTimer:Float = 0.0;
+    var ostAnimationSpeed:Float = 2.0;
+    var ostColors:Array<Int> = [0xFFF52765, 0xFFEB4B7C, 0xFFDB48A0, 0xFFEB4B7C];
+    
+    public function new()
+    {
+        super("ivan4k");
+    }
+    
+    public override function onCreate(event:ScriptEvent):Void
+    {
+        super.onCreate(event);
+        
+        // Вычисляем startY здесь
+        startY = FlxG.height - 27;
+        barOriginalY = startY;
+        
+        // ============================
+        // 1) BG LAYER (самый низ)
+        // ============================
+        bgSprite = new FlxSprite(bgX, bgY).loadGraphic(Paths.image(bgPath));
+        bgSprite.alpha = bgAlpha;
+        add(bgSprite);
+        
+        // ============================
+        // 2) LIGHT LAYER (поверх BG)
+        // ============================
+        lightSprite = new FlxSprite(lightX, lightY).loadGraphic(Paths.image(lightPath));
+        lightSprite.alpha = lightAlpha;
+        add(lightSprite);
+        
+        // ============================
+        // 3) LOWER LOOP LAYER (движущийся)
+        // ============================
+        scrollLower = new FlxBackdrop(Paths.image('freeplay/backingCards/ivan4k/lowerLoop'), 0x01, 20);
+        scrollLower.setPosition(0, 470);
+        scrollLower.velocity.x = -110;
+        add(scrollLower);
+        
+        // ============================
+        // 3.5) COFFEE LOOP LAYER (выше lowerLoop)
+        // ============================
+        coffeeLoop = new FlxBackdrop(Paths.image('freeplay/backingCards/ivan4k/coffeeLoop'), 0x01, 20);
+        coffeeLoop.setPosition(0, 335);
+        coffeeLoop.velocity.x = -80;
+        add(coffeeLoop);
+        
+        // ============================
+        // 5) GRID OVERLAY
+        // ============================
+        gridOverlay = new FlxBackdrop(Paths.image('freeplay/backingCards/ivan4k/grid'), 0x11, 0, 0);
+        gridOverlay.velocity.set(50, 75);
+        gridOverlay.x = 0;
+        gridOverlay.y = 0;
+        gridOverlay.alpha = 0.8;
+        gridOverlay.scale.set(1, 1);
+        gridOverlay.blend = 0;
+        gridOverlay.antialiasing = true;
+        gridOverlay.updateHitbox();
+        add(gridOverlay);
+        
+        // ============================
+        // 6) SCROLLING TEXT
+        // ============================
+        var player = PlayerRegistry.instance.fetchEntry(this.currentCharacter);
+        var textToShow:String = "BOYFRIEND";
+        
+        try {
+            var djText = player.getFreeplayDJText(1);
+            if (djText != null && djText.length > 0) {
+                textToShow = djText;
+            }
+        } catch (e:Dynamic) {
+            trace("Could not get text from JSON: " + e);
+        }
+        
+        scrollingText = new BGScrollingText(0, 250, textToShow, FlxG.width / 2, false, 60);
+        scrollingText.funnyColor = FlxColor.fromRGB(231,195,217);
+        scrollingText.speed = -3.8;
+        scrollingText.visible = false;
+        add(scrollingText);
+        
+        // ============================
+        // 7) VISUALIZER (самый верхний)
+        // ============================
+        barOriginalX = [];
+        barLevelFiltered = [];
+        bars = [];
+        
+        for (i in 0...barCount)
+        {
+            var xPos:Float = startX + (i * (barWidth + spacing));
+            var bar:FlxSprite = new FlxSprite(xPos, startY);
+            bar.makeGraphic(barWidth, 50, FlxColor.WHITE);
+            bar.origin.set(barWidth / 2, 50);
+            
+            var colorRatio = i / barCount;
+            bar.color = FlxColor.interpolate(0xFF88CB, 0xFBF0FF, colorRatio);
+            
+            bar.scale.y = barBaseScale;
+            bar.alpha = barAlpha;
+            
+            add(bar);
+            bars.push(bar);
+            barOriginalX.push(xPos);
+            barLevelFiltered.push(0);
+        }
+        
+        // ============================
+        // 8) LIGHT OVERLAY (самый верхний слой)
+        // ============================
+        lightOverlay = new FlxSprite(bgX, bgY).loadGraphic(Paths.image(lightPath));
+        lightOverlay.alpha = lightOverlayAlpha;
+        add(lightOverlay);
+
+        confirmFlash = new FlxSprite(0, 0).makeGraphic(Std.int(FlxG.width), Std.int(FlxG.height), 0xFFFFFFFF);
+        confirmFlash.blend = 0;
+        confirmFlash.alpha = 0;
+        confirmFlash.visible = false;
+        add(confirmFlash);
+    }
+    
+    // =====================================================
+    // КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ: сброс позиций при возврате
+    // =====================================================
+    public override function introDone():Void
+    {
+        super.introDone();
+        confirmTriggered = false;
+        if (FlxG.sound.music != null) FlxG.sound.music.pitch = 1.0;
+        applyIvanOst(true);
+        
+        // Восстанавливаем позиции ВСЕХ баров на оригинальные
+        resetBarPositions();
+        
+        // Восстанавливаем позиции остальных элементов
+        resetElementPositions();
+        
+        if (scrollingText != null) {
+            scrollingText.visible = true;
+        }
+        if (confirmFlash != null) {
+            confirmFlash.visible = false;
+            confirmFlash.alpha = 0;
+        }
+    }
+    
+    // Функция сброса позиций баров
+    function resetBarPositions():Void
+    {
+        for (i in 0...bars.length)
+        {
+            if (bars[i] != null)
+            {
+                // Восстанавливаем X из сохранённых оригинальных позиций
+                if (i < barOriginalX.length)
+                    bars[i].x = barOriginalX[i];
+                else
+                    bars[i].x = startX + (i * (barWidth + spacing));
+                
+                // Восстанавливаем Y
+                bars[i].y = barOriginalY;
+                
+                // Восстанавливаем масштаб и прозрачность
+                bars[i].scale.y = barBaseScale;
+                bars[i].alpha = barAlpha;
+                if (i < barLevelFiltered.length) barLevelFiltered[i] = 0;
+            }
+        }
+    }
+    
+    // Функция сброса позиций остальных элементов
+    function resetElementPositions():Void
+    {
+        // BG
+        if (bgSprite != null) {
+            bgSprite.x = bgX;
+            bgSprite.y = bgY;
+            bgSprite.alpha = bgAlpha;
+            bgSprite.color = 0xFFFFFFFF;
+        }
+        
+        // Light
+        if (lightSprite != null) {
+            lightSprite.x = lightX;
+            lightSprite.y = lightY;
+            lightSprite.alpha = lightAlpha;
+            lightSprite.color = 0xFFFFFFFF;
+        }
+        
+        // Light overlay
+        if (lightOverlay != null) {
+            lightOverlay.x = bgX;
+            lightOverlay.y = bgY;
+            lightOverlay.alpha = lightOverlayAlpha;
+            lightOverlay.color = 0xFFFFFFFF;
+        }
+        
+        // Scroll lower
+        if (scrollLower != null) {
+            scrollLower.setPosition(0, 470);
+            scrollLower.velocity.x = -110;
+        }
+        
+        // Coffee loop
+        if (coffeeLoop != null) {
+            coffeeLoop.setPosition(0, 335);
+            coffeeLoop.velocity.x = -80;
+        }
+        
+        // Grid
+        if (gridOverlay != null) {
+            gridOverlay.x = 0;
+            gridOverlay.y = 0;
+            gridOverlay.velocity.set(50, 75);
+            gridOverlay.alpha = 0.8;
+            gridOverlay.color = 0xFFFFFFFF;
+        }
+        
+        // Scrolling text
+        if (scrollingText != null) {
+            scrollingText.speed = -3.8;
+        }
+    }
+    
+    public override function enterCharSel():Void
+    {
+        FlxTween.tween(scrollLower.velocity, {x: 0}, 0.8, {ease: FlxEase.sineIn});
+        FlxTween.tween(coffeeLoop.velocity, {x: 0}, 0.8, {ease: FlxEase.sineIn});
+        FlxTween.tween(gridOverlay.velocity, {x: 0, y: 0}, 0.8, {ease: FlxEase.sineIn});
+        
+        if (scrollingText != null) {
+            FlxTween.tween(scrollingText, {speed: 0}, 0.8, {ease: FlxEase.sineIn});
+        }
+    }
+
+    public override function onCapsuleSelected(event:CapsuleScriptEvent):Void
+    {
+        super.onCapsuleSelected(event);
+        uiSfxBlockTimer = 0.2;
+        applyIvanOst(true);
+        // Freeplay can swap preview audio inside the same music object while scrolling.
+        // Force analyzer rebuild so bars don't get stuck on stale audio source.
+        analyzer = null;
+        currentSound = null;
+    }
+
+    public override function onDifficultySwitch(event:CapsuleScriptEvent):Void
+    {
+        super.onDifficultySwitch(event);
+        uiSfxBlockTimer = 0.2;
+        applyIvanOst(true);
+        analyzer = null;
+        currentSound = null;
+    }
+    
+    override function onUpdate(event):Void
+    {
+        super.onUpdate(event);
+
+        var dt:Float = 0.016;
+        try
+        {
+            dt = event.elapsed;
+        }
+        catch (e:Dynamic) {}
+        if (dt <= 0 || Math.isNaN(dt)) dt = 0.016;
+        ostColorTimer += dt;
+        applyIvanOst(false);
+
+        if (uiSfxBlockTimer > 0)
+        {
+            uiSfxBlockTimer -= event.elapsed;
+            for (bar in bars)
+            {
+                if (bar == null) continue;
+                bar.scale.y = FlxMath.lerp(bar.scale.y, uiBlockScale, uiBlockLerp);
+            }
+            for (i in 0...barLevelFiltered.length)
+            {
+                barLevelFiltered[i] = FlxMath.lerp(barLevelFiltered[i], 0, uiBlockLerp);
+            }
+            return;
+        }
+        
+        // --- ANALYZER REINIT ---
+        if (FlxG.sound.music != currentSound)
+        {
+            analyzer = null;
+            currentSound = null;
+            initAnalyzer();
+        }
+        
+        if (analyzer == null)
+        {
+            for (bar in bars)
+                bar.scale.y = FlxMath.lerp(bar.scale.y, barBaseScale, barFallLerp);
+            return;
+        }
+        
+        var levels = analyzer.getLevels();
+        if (levels == null || levels.length == 0) return;
+        
+        for (i in 0...bars.length)
+        {
+            if (i >= levels.length) break;
+            
+            var bar = bars[i];
+            var levelData = levels[i];
+            if (bar == null || levelData == null) continue;
+            
+            var multiplier:Float = 1.0;
+            var focus = (bassFocusBars <= 0) ? 1 : bassFocusBars;
+            
+            if (i < focus)
+            {
+                multiplier = bassMultiplier - ((i / focus) * (bassMultiplier - 1.0));
+            }
+            else
+            {
+                multiplier = 0.4;
+            }
+            
+            var levelValue:Float = levelData.value;
+            levelValue = Math.max(0, levelValue - levelFloor);
+            levelValue = Math.pow(levelValue, levelCurve) * levelBoost;
+            levelValue = Math.min(1.0, levelValue);
+
+            var targetLevelRaw:Float = levelValue * multiplier;
+            // Slightly expand dynamics while keeping a ceiling to avoid hard clipping.
+            targetLevelRaw = Math.pow(targetLevelRaw, 0.9);
+            var targetLevel:Float = Math.min(1.35, targetLevelRaw);
+            var prevLevel:Float = (i < barLevelFiltered.length) ? barLevelFiltered[i] : targetLevel;
+            var levelLerp:Float = (targetLevel > prevLevel) ? barRiseLerp : barFallLerp;
+            var smoothLevel:Float = FlxMath.lerp(prevLevel, targetLevel, levelLerp);
+            if (i < barLevelFiltered.length) barLevelFiltered[i] = smoothLevel;
+
+            var targetScale = barBaseScale + (smoothLevel * maxScale);
+            var lerpSpeed:Float = (bar.scale.y < targetScale) ? barRiseLerp : barFallLerp;
+            bar.scale.y = FlxMath.lerp(bar.scale.y, targetScale, lerpSpeed);
+        }
+    }
+
+    function applyIvanOst(force:Bool):Void
+    {
+        var ostField:Dynamic = null;
+        try
+        {
+            if (instance != null) ostField = instance.ostName;
+        }
+        catch (e:Dynamic) {}
+        if (ostField == null) return;
+
+        var currentText:String = "";
+        try
+        {
+            currentText = Std.string(ostField.text);
+        }
+        catch (e:Dynamic) {}
+        if (currentText == null || currentText == "null") currentText = "";
+
+        if (force || currentText != IVAN4K_OST_LABEL)
+        {
+            try
+            {
+                ostField.text = IVAN4K_OST_LABEL;
+            }
+            catch (e:Dynamic) {}
+        }
+
+        try
+        {
+            ostField.color = getAnimatedOstColor();
+        }
+        catch (e:Dynamic) {}
+    }
+
+    function getAnimatedOstColor():Int
+    {
+        if (ostColors == null || ostColors.length == 0) return FlxColor.WHITE;
+        if (ostColors.length == 1) return ostColors[0];
+
+        var cycle:Float = (ostColorTimer * ostAnimationSpeed) % ostColors.length;
+        var index1:Int = Std.int(Math.floor(cycle));
+        var index2:Int = (index1 + 1) % ostColors.length;
+        var blend:Float = cycle - index1;
+
+        var color1:FlxColor = FlxColor.fromInt(ostColors[index1]);
+        var color2:FlxColor = FlxColor.fromInt(ostColors[index2]);
+        return FlxColor.interpolate(color1, color2, blend);
+    }
+    
+    public override function beatHit():Void
+    {
+        super.beatHit();
+        
+        beatFreq = beatFreqList[Math.floor(Conductor.instance.bpm / 140)];
+        
+        if (Conductor.instance.currentBeat % beatFreq != 0) return;
+    }
+    
+    public override function confirm():Void
+    {
+        if (confirmTriggered) return;
+        confirmTriggered = true;
+        super.confirm();
+        playConfirmSlowdown();
+        playConfirmCameraShake();
+
+        if (scrollingText != null) {
+            scrollingText.visible = true;
+            scrollingText.alpha = 1;
+        }
+
+        if (bgSprite != null)
+        {
+            FlxTween.cancelTweensOf(bgSprite);
+            bgSprite.color = 0xFFFFFFFF;
+            FlxTween.color(bgSprite, 0.55, 0xFFFFFFFF, 0xFFBBD9FF, {ease: FlxEase.quadOut});
+        }
+        if (lightSprite != null)
+        {
+            FlxTween.cancelTweensOf(lightSprite);
+            lightSprite.color = 0xFFFFFFFF;
+            FlxTween.color(lightSprite, 0.45, 0xFFFFFFFF, 0xFFCDE7FF, {ease: FlxEase.quadOut});
+        }
+        if (lightOverlay != null)
+        {
+            FlxTween.cancelTweensOf(lightOverlay);
+            lightOverlay.color = 0xFFFFFFFF;
+            FlxTween.color(lightOverlay, 0.45, 0xFFFFFFFF, 0xFFDCF0FF, {ease: FlxEase.quadOut});
+            lightOverlay.alpha = 1.0;
+            FlxTween.tween(lightOverlay, {alpha: lightOverlayAlpha}, 0.4, {ease: FlxEase.quadOut});
+        }
+        if (gridOverlay != null)
+        {
+            FlxTween.cancelTweensOf(gridOverlay);
+            gridOverlay.color = 0xFFFFFFFF;
+            FlxTween.color(gridOverlay, 0.45, 0xFFFFFFFF, 0xFFA9CBFF, {ease: FlxEase.quadOut});
+        }
+        if (instance != null && instance.backingImage != null)
+        {
+            FlxTween.cancelTweensOf(instance.backingImage);
+            instance.backingImage.color = 0xFFFFFFFF;
+            instance.angleMaskShader.extraColor = instance.backingImage.color;
+            FlxTween.color(instance.backingImage, 0.5, 0xFFFFFFFF, 0xFFE6F2FF, {
+                ease: FlxEase.quadOut,
+                onUpdate: function(_)
+                {
+                    instance.angleMaskShader.extraColor = instance.backingImage.color;
+                }
+            });
+        }
+
+        if (confirmFlash != null)
+        {
+            FlxTween.cancelTweensOf(confirmFlash);
+            confirmFlash.visible = true;
+            confirmFlash.alpha = 0.95;
+            FlxTween.tween(confirmFlash, {alpha: 0}, 0.42, {
+                ease: FlxEase.expoOut,
+                onComplete: function(_)
+                {
+                    confirmFlash.alpha = 0.45;
+                    FlxTween.tween(confirmFlash, {alpha: 0}, 0.2, {
+                        ease: FlxEase.quadOut,
+                        onComplete: function(_)
+                        {
+                            confirmFlash.visible = false;
+                        }
+                    });
+                }
+            });
+        }
+
+        if (scrollLower != null)
+        {
+            FlxTween.cancelTweensOf(scrollLower.velocity);
+            var lowerBase = scrollLower.velocity.x;
+            FlxTween.tween(scrollLower.velocity, {x: lowerBase * 2.1}, 0.12, {
+                ease: FlxEase.quadOut,
+                onComplete: function(_)
+                {
+                    FlxTween.tween(scrollLower.velocity, {x: lowerBase}, 0.5, {ease: FlxEase.sineOut});
+                }
+            });
+        }
+        if (coffeeLoop != null)
+        {
+            FlxTween.cancelTweensOf(coffeeLoop.velocity);
+            var coffeeBase = coffeeLoop.velocity.x;
+            FlxTween.tween(coffeeLoop.velocity, {x: coffeeBase * 2.0}, 0.12, {
+                ease: FlxEase.quadOut,
+                onComplete: function(_)
+                {
+                    FlxTween.tween(coffeeLoop.velocity, {x: coffeeBase}, 0.55, {ease: FlxEase.sineOut});
+                }
+            });
+        }
+        if (gridOverlay != null)
+        {
+            FlxTween.cancelTweensOf(gridOverlay.velocity);
+            var gridBaseX = gridOverlay.velocity.x;
+            var gridBaseY = gridOverlay.velocity.y;
+            FlxTween.tween(gridOverlay.velocity, {x: gridBaseX * 2.4, y: gridBaseY * 2.0}, 0.12, {
+                ease: FlxEase.quadOut,
+                onComplete: function(_)
+                {
+                    FlxTween.tween(gridOverlay.velocity, {x: gridBaseX, y: gridBaseY}, 0.6, {ease: FlxEase.sineOut});
+                }
+            });
+        }
+    }
+    
+    public override function disappear():Void
+    {
+        super.disappear();
+        confirmTriggered = false;
+        
+        if (scrollingText != null) {
+            scrollingText.visible = false;
+        }
+        if (confirmFlash != null) {
+            confirmFlash.visible = false;
+            confirmFlash.alpha = 0;
+        }
+    }
+
+    function playConfirmSlowdown():Void
+    {
+        var music = FlxG.sound.music;
+        if (music == null) return;
+
+        var basePitch:Float = music.pitch;
+        if (basePitch <= 0) basePitch = 1.0;
+        var lowPitch:Float = Math.max(0.4, basePitch * 0.5);
+        FlxTween.cancelTweensOf(music);
+        FlxTween.tween(music, {pitch: lowPitch}, 0.55, {ease: FlxEase.sineInOut});
+        if (currentSound != null && currentSound != music) currentSound.pitch = lowPitch;
+    }
+
+    function playConfirmCameraShake():Void
+    {
+        try
+        {
+            if (instance != null && instance.funnyCam != null) instance.funnyCam.shake(0.0018, 0.14);
+        }
+        catch (_:Dynamic) {}
+
+        try
+        {
+            FlxG.camera.shake(0.0009, 0.12);
+        }
+        catch (_:Dynamic) {}
+    }
+    
+    function initAnalyzer():Void
+    {
+        currentSound = FlxG.sound.music;
+        
+        if (currentSound == null || currentSound.playing == false)
+        {
+            analyzer = null;
+            currentSound = null;
+            return;
+        }
+        
+        try
+        {
+            @:privateAccess
+            analyzer = new SpectralAnalyzer(currentSound._channel.__audioSource, barCount);
+            
+            analyzer.minDb = -75;
+            analyzer.maxDb = -32;
+            analyzer.fftN = 340;
+            analyzer.minFreq = 40;
+            analyzer.maxFreq = 1000;
+            
+            trace("SUCCESS: Bass-focused Spectral Analyzer re-initialized!");
+        }
+        catch (e:Dynamic)
+        {
+            trace("ERROR: Failed to create Spectral Analyzer: " + e);
+            analyzer = null;
+            currentSound = null;
+        }
+    }
+    
+    public override function applyExitMovers(?exitMovers:FreeplayState.ExitMoverData, ?exitMoversCharSel:FreeplayState.ExitMoverData):Void
+    {
+        super.applyExitMovers(exitMovers, exitMoversCharSel);
+        
+        if (exitMovers != null)
+        {
+            // НЕ добавляем бары в exit movers!
+            // Бары не должны двигаться при выходе — 
+            // они сбросятся через resetBarPositions() при возврате
+            var all:Array<FlxSprite> = [];
+            
+            if (bgSprite != null) all.push(bgSprite);
+            if (lightSprite != null) all.push(lightSprite);
+            if (scrollLower != null) all.push(scrollLower);
+            if (coffeeLoop != null) all.push(coffeeLoop);
+            if (gridOverlay != null) all.push(gridOverlay);
+            if (scrollingText != null) all.push(scrollingText);
+            if (lightOverlay != null) all.push(lightOverlay);
+            
+            // Бары отдельно — только alpha, без смещения позиции
+            var barArray:Array<FlxSprite> = [];
+            for (b in bars) if (b != null) barArray.push(b);
+            
+            exitMovers.set(all, { alpha: 0, speed: 2.5 });
+            exitMovers.set(barArray, { alpha: 0, speed: 2.5 });
+        }
+        
+        if (exitMoversCharSel != null)
+        {
+            if (scrollLower != null)
+            {
+                exitMoversCharSel.set([scrollLower],
+                {
+                    y: -60,
+                    speed: 0.8,
+                    wait: 0.1
+                });
+            }
+            
+            if (coffeeLoop != null)
+            {
+                exitMoversCharSel.set([coffeeLoop],
+                {
+                    y: -60,
+                    speed: 0.8,
+                    wait: 0.1
+                });
+            }
+            
+            if (gridOverlay != null)
+            {
+                exitMoversCharSel.set([gridOverlay],
+                {
+                    y: -60,
+                    speed: 0.8,
+                    wait: 0.1
+                });
+            }
+            
+            if (scrollingText != null)
+            {
+                exitMoversCharSel.set([scrollingText],
+                {
+                    y: -60,
+                    speed: 0.8,
+                    wait: 0.1
+                });
+            }
+        }
+    }
+}

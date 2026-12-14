@@ -1,0 +1,92 @@
+{
+ "version": "1.0.2",
+ "name": "Philly (Train) [Ivan4k]",
+ "props": [
+  {
+   "assetPath": "philly/ivan4k/sky",
+   "atlasSettings": null,
+   "name": "sky",
+   "position": [-470, -282],
+   "scale": 0.85,
+   "scroll": [0.1, 0.1],
+   "startingAnimation": null,
+   "zIndex": 10
+ },
+  {
+   "assetPath": "philly/ivan4k/city-light",
+   "atlasSettings": null,
+   "name": "city",
+   "position": [-330, -352],
+   "scale": 0.85,
+   "scroll": [0.3, 0.3],
+   "startingAnimation": null,
+   "zIndex": 21 
+  },
+  {
+   "assetPath": "philly/ivan4k/city",
+   "atlasSettings": null,
+   "name": "city",
+   "position": [-330, -352],
+   "scale": 0.85,
+   "scroll": [0.3, 0.3],
+   "startingAnimation": null,
+   "zIndex": 20
+  },
+  {
+   "assetPath": "philly/ivan4k/trassa",
+   "atlasSettings": null,
+   "name": "trassa",
+   "position": [-299, 1150],
+   "scale": [1.4, 1],
+   "scroll": [1.02, 1],
+   "startingAnimation": null,
+   "zIndex": 43 
+  },
+  {
+   "assetPath": "philly/ivan4k/behindTrain",
+   "atlasSettings": null,
+   "name": "behindTrain",
+   "position": [41, 312],
+   "scale": 0.85,
+   "startingAnimation": null,
+   "zIndex": 50
+  },
+  {
+   "assetPath": "philly/ivan4k/street",
+   "atlasSettings": null,
+   "name": "street",
+   "position": [41, 312],
+   "scale": 0.85,
+   "startingAnimation": null,
+   "zIndex": 70
+  },
+  {
+   "assetPath": "philly/ivan4k/streetDebris",
+   "atlasSettings": null,
+   "name": "streetDebris",
+   "position": [41, 312],
+   "scale": 0.85,
+   "startingAnimation": null,
+   "zIndex": 70
+  }
+ ],
+ "characters": {
+  "bf": {
+   "cameraOffsets": [-440, -140],
+   "position": [1816.5, 1692],
+   "zIndex": 300
+  },
+  "dad": {
+   "cameraOffsets": [450, -100],
+   "position": [780, 1687],
+   "zIndex": 200
+  },
+  "gf": {
+   "cameraOffsets": [0, 0],
+   "position": [1250, 1603],
+   "zIndex": 100
+  }
+ },
+ "cameraZoom": 0.70,
+ "directory": "week3"
+}

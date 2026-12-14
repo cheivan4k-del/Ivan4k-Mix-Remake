@@ -1,0 +1,120 @@
+import flixel.FlxG;
+import funkin.play.song.Song;
+import funkin.play.PlayState;
+import funkin.Preferences;
+import flixel.FlxSprite;
+import funkin.graphics.FunkinSprite;
+import funkin.play.PlayStatePlaylist;
+import funkin.audio.FunkinSound;
+import flixel.tweens.FlxTween;
+import funkin.save.Save;
+import flixel.tweens.FlxEase;
+import funkin.ui.options.PreferencesMenu;
+
+class RosesIvan4kMixSong extends Song
+{
+  var hasPlayedCutscene:Bool;
+
+  public function new()
+  {
+    super('roses',
+      {
+        variation: 'ivan4k'
+      });
+  }
+
+  public override function onCountdownStart(event:CountdownScriptEvent):Void
+  {
+    super.onCountdownStart(event);
+    if (PlayState.instance.currentVariation != 'ivan4k') return;
+
+    // Skip the cutscene if we're playtesting in the Chart Editor.
+    if (PlayState.instance.isChartingMode && !hasPlayedCutscene) hasPlayedCutscene = true;
+
+    if (!hasPlayedCutscene)
+    {
+      trace('Pausing countdown to play cutscene.');
+
+      hasPlayedCutscene = true;
+
+      event.cancel(); // CANCEL THE COUNTDOWN!
+
+      // Play a SFX
+      FunkinSound.playOnce(Paths.sound('ANGRY_TEXT_BOX'), 1.0);
+
+      startDialogue();
+    }
+  }
+
+  function startDialogue()
+  {
+    var targetDialogue = 'roses-ivan4k';
+
+    // 1) Dialogue language (Ivan4k Mix option)
+    // Stored by: Ivan4kMixDialogueLanguageOption in Save.instance.modOptions["ivan4kMix.dialogueLanguage"]
+    var langKey:String = "English";
+    try
+    {
+      var raw:Dynamic = Save.instance.modOptions.get("ivan4kMix.dialogueLanguage");
+      if (raw != null) langKey = Std.string(raw);
+    }
+    catch (e:Dynamic)
+    {
+      // ignore
+    }
+
+    if (langKey == "Ivan4k RU")
+    {
+      targetDialogue += "-ru";
+    }
+
+    // 2) Censorship suffix (applies after language)
+    //
+    // Disabled for Roses Ivan4k Mix:
+    // Mobile had issues with the censored RU dialogue file, so we do not force "-censored" here.
+    // If you later re-add stable censored dialogues, restore this block.
+
+    trace('Playing dialogue: ' + targetDialogue);
+    PlayState.instance.startConversation(targetDialogue);
+  }
+
+  /**
+   * Don't replay the cutscene between restarts.
+   */
+  function onSongRetry(event:ScriptEvent)
+  {
+    super.onSongRetry(event);
+
+    hasPlayedCutscene = true;
+  }
+
+  /**
+   * Replay the cutscene after leaving the song.
+   */
+  function onCreate(event:ScriptEvent):Void
+  {
+    super.onCreate(event);
+
+    hasPlayedCutscene = false;
+  }
+
+  public override function isSongNew(currentDifficulty:String, currentVariation:String):Bool
+  {
+    var variation = currentVariation;
+    if (variation == null || variation == '') variation = 'ivan4k';
+
+    if (variation == 'ivan4k')
+    {
+      var beaten:Bool = Save.instance.hasBeatenSong(this.id, null, this.variation);
+      return !beaten;
+    }
+
+    return false;
+  }
+
+  public override function onDialogueEnd()
+  {
+    // We may need to wait for the outro to play.
+    Countdown.performCountdown();
+  }
+}

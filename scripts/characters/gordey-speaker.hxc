@@ -1,0 +1,254 @@
+import funkin.play.character.AnimateAtlasCharacter;
+import funkin.play.PlayState;
+import flixel.util.FlxSort;
+import funkin.Conductor;
+import funkin.graphics.FunkinSprite;
+import funkin.graphics.shaders.AdjustColorShader;
+
+class GordeySpeakerCharacter extends AnimateAtlasCharacter
+{
+  var shootTimes:Array<Float> = [];
+  var shootDirs:Array<Int> = [];
+
+  var underSpeaker:FunkinSprite;
+  var muzzleFlash:FunkinSprite;
+  
+  // Шейдер для спикера (как у Dad из PhillyTrainErectPicoStage на 10%)
+  var speakerShader:AdjustColorShader;
+
+  function new()
+  {
+    super('gordey-speaker');
+
+    ignoreExclusionPref.push("shoot1");
+    ignoreExclusionPref.push("shoot2");
+    ignoreExclusionPref.push("shoot3");
+    ignoreExclusionPref.push("shoot4");
+    
+    // Создаём шейдер
+    setupShader();
+  }
+  
+  // Создание шейдера (значения как у Dad: hue=-19, saturation=-42, contrast=31, brightness=-22)
+  function setupShader():Void
+  {
+    speakerShader = new AdjustColorShader();
+    speakerShader.hue = -19;
+    speakerShader.saturation = -42;
+    speakerShader.contrast = 31;
+    speakerShader.brightness = -22;
+  }
+  
+  // Применение шейдера к персонажу и связанным объектам
+  function applyShader():Void
+  {
+    if (speakerShader != null)
+    {
+      // Применяем к самому персонажу
+      this.shader = speakerShader;
+      
+      // Применяем к underSpeaker
+      if (underSpeaker != null) underSpeaker.shader = speakerShader;
+      
+      // Применяем к muzzleFlash
+      if (muzzleFlash != null) muzzleFlash.shader = speakerShader;
+    }
+  }
+
+  override function onCreate(event:ScriptEvent):Void
+  {
+    super.onCreate(event);
+
+    this.playAnimation('idle', true, true);
+    
+    // Применяем шейдер
+    applyShader();
+
+    underSpeaker = new FunkinSprite(0, 0);
+    underSpeaker.frames = Paths.getSparrowAtlas("characters/darina/speaker", "shared");
+    underSpeaker.animation.addByPrefix("idle", "Nodarina", 24, true);
+    underSpeaker.animation.play("idle", true);
+    underSpeaker.antialiasing = false;
+    underSpeaker.visible = this.visible;
+    
+    // Применяем шейдер к underSpeaker
+    if (speakerShader != null) underSpeaker.shader = speakerShader;
+
+    muzzleFlash = new FunkinSprite(0, 0);
+    muzzleFlash.frames = Paths.getSparrowAtlas("characters/otis/muzzle-flashes/otis_flashes", "shared");
+    muzzleFlash.animation.addByPrefix('shoot1', 'shoot back0', 24, false);
+    muzzleFlash.animation.addByPrefix('shoot2', 'shoot back low0', 24, false);
+    muzzleFlash.animation.addByPrefix('shoot3', 'shoot forward0', 24, false);
+    muzzleFlash.animation.addByPrefix('shoot4', 'shoot forward low0', 24, false);
+
+    muzzleFlash.animation.onFrameChange.add(function()
+    {
+      updateMuzzle();
+    });
+    
+    // Применяем шейдер к muzzleFlash
+    if (speakerShader != null) muzzleFlash.shader = speakerShader;
+
+    if (!this.debug)
+    {
+      initTimemap();
+    }
+  }
+
+  function updateMuzzle():Void
+  {
+    if (muzzleFlash.animation.curAnim.curFrame > 1)
+    {
+      muzzleFlash.blend = null;
+    }
+
+    muzzleFlash.visible = !muzzleFlash.animation.finished;
+  }
+
+  override function dance(force:Bool):Void
+  {
+    super.dance(force);
+  }
+
+  var refershedLol:Bool = false;
+
+  function reset():Void
+  {
+    initTimemap();
+  }
+
+  function initTimemap():Void
+  {
+    trace('Initializing Otis timings...');
+    shootTimes = [];
+    // The tankmen's timings and directions are determined
+    // by the chart, specifically the internal "picospeaker" difficulty.
+    var animChart:SongDifficulty = PlayState.instance.currentSong.getDifficulty('picospeaker', PlayState.instance.currentVariation);
+    if (animChart == null)
+    {
+      trace('Initializing Otis (speaker) failed; no `picospeaker` chart found for this song.');
+      return;
+    }
+    else
+    {
+      trace('Initializing Otis (speaker); found `picospeaker` chart, continuing...');
+    }
+    var animNotes:Array<SongNoteData> = animChart.notes;
+
+    // turns out sorting functions are completely useless in polymod right now and do nothing
+    // i had to sort the whole pico chart by hand im gonna go insane
+    animNotes.sort(function(a:SongNoteData, b:SongNoteData):Int
+    {
+      return FlxSort.byValues(FlxSort.ASCENDING, a.time, b.time);
+    });
+
+    for (note in animNotes)
+    {
+      shootTimes.push(note.time);
+      shootDirs.push(note.data);
+    }
+  }
+
+  override function onUpdate(event:UpdateScriptEvent):Void
+  {
+    super.onUpdate(event);
+
+    // refreshes just for the zIndex shit!
+    if (!refershedLol)
+    {
+      underSpeaker.zIndex = this.zIndex - 2;
+      PlayState.instance.currentStage.add(underSpeaker);
+
+      muzzleFlash.zIndex = this.zIndex - 1;
+      PlayState.instance.currentStage.add(muzzleFlash);
+
+      PlayState.instance.currentStage.refresh();
+      refershedLol = true;
+    }
+
+    // Keep under-speaker attached below Gordey.
+    underSpeaker.visible = this.visible;
+    underSpeaker.flipX = this.flipX;
+    underSpeaker.flipY = this.flipY;
+    underSpeaker.alpha = this.alpha;
+    underSpeaker.angle = this.angle;
+    underSpeaker.scale.set(this.scale.x, this.scale.y);
+    underSpeaker.scrollFactor.set(this.scrollFactor.x, this.scrollFactor.y);
+    underSpeaker.x = this.x + 270;
+    underSpeaker.y = this.y + -70;
+
+    // Each Pico animation is shifted from the array when it's time to play it.
+    while (shootTimes.length > 0 && shootTimes[0] <= Conductor.instance.songPosition)
+    {
+      var nextTime:Float = shootTimes.shift();
+      var nextDir:Int = shootDirs.shift();
+
+      playPicoAnimation(nextDir);
+    }
+    
+    // Обновляем шейдер при каждом обновлении (на случай если объекты пересоздались)
+    if (speakerShader != null)
+    {
+      if (this.shader == null) this.shader = speakerShader;
+      if (underSpeaker != null && underSpeaker.shader == null) underSpeaker.shader = speakerShader;
+      if (muzzleFlash != null && muzzleFlash.shader == null) muzzleFlash.shader = speakerShader;
+    }
+  }
+
+  override function onSongStart(event:ScriptEvent)
+  {
+    super.onSongStart(event);
+    applyShader();
+  }
+
+  override function onSongRetry(event:ScriptEvent)
+  {
+    super.onSongRetry(event);
+    applyShader();
+  }
+
+  override function onSongEnd(event:ScriptEvent)
+  {
+    super.onSongEnd(event);
+  }
+
+  override function onDestroy(event:ScriptEvent):Void
+  {
+    super.onDestroy(event);
+
+    if (PlayState.instance != null && PlayState.instance.currentStage != null)
+    {
+      if (underSpeaker != null) PlayState.instance.currentStage.remove(underSpeaker, true);
+      if (muzzleFlash != null) PlayState.instance.currentStage.remove(muzzleFlash, true);
+      PlayState.instance.currentStage.refresh();
+    }
+
+    underSpeaker = null;
+    muzzleFlash = null;
+  }
+
+  function playPicoAnimation(direction:Int):Void
+  {
+    muzzleFlash.blend = 0;
+    switch (direction)
+    {
+      case 0:
+        this.playAnimation('shoot1', true, true);
+        muzzleFlash.setPosition(this.x + 950, this.y);
+        muzzleFlash.animation.play('shoot1', true);
+      case 1:
+        this.playAnimation('shoot2', true, true);
+        muzzleFlash.setPosition(this.x + 950, this.y - 50);
+        muzzleFlash.animation.play('shoot2', true);
+      case 2:
+        this.playAnimation('shoot3', true, true);
+        muzzleFlash.setPosition(this.x - 350, this.y - 50);
+        muzzleFlash.animation.play('shoot3', true);
+      case 3:
+        this.playAnimation('shoot4', true, true);
+        muzzleFlash.setPosition(this.x - 350, this.y - 100);
+        muzzleFlash.animation.play('shoot4', true);
+    }
+  }
+
+}

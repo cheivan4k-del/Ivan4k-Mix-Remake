@@ -1,0 +1,135 @@
+{
+  "props": [
+    {
+      "danceEvery": 0,
+      "zIndex": 10,
+      "position": [-625, -575],
+      "scale": [1.3, 1.3],
+      "animType": "sparrow",
+      "name": "skybox",
+      "isPixel": false,
+      "assetPath": "phillyStreets/ivan4k/Skybox",
+      "scroll": [1.15, 1.15],
+      "animations": []
+    },
+    {
+      "danceEvery": 0,
+      "zIndex": 20,
+      "position": [-522, -491],
+      "scale": [1.0, 1.0],
+      "animType": "sparrow",
+      "name": "city2",
+      "isPixel": false,
+      "assetPath": "phillyStreets/ivan4k/city2",
+      "scroll": [1.05, 1.05],
+      "animations": []
+    },
+    {
+      "danceEvery": 0,
+      "zIndex": 30,
+      "position": [-522, -491],
+      "scale": [1.0, 1.0],
+      "animType": "sparrow",
+      "name": "train",
+      "isPixel": false,
+      "assetPath": "phillyStreets/ivan4k/train",
+      "scroll": [1.1, 0.95],
+      "animations": []
+    },
+    {
+      "danceEvery": 0,
+      "zIndex": 40,
+      "position": [-522, -491],
+      "scale": [1.0, 1.0],
+      "animType": "sparrow",
+      "name": "track2",
+      "isPixel": false,
+      "assetPath": "phillyStreets/ivan4k/track2",
+      "scroll": [0.95, 1.0],
+      "animations": []
+    },
+    {
+      "danceEvery": 0,
+      "zIndex": 50,
+      "position": [-522, -491],
+      "scale": [1.0, 1.0],
+      "animType": "sparrow",
+      "name": "track",
+      "isPixel": false,
+      "assetPath": "phillyStreets/ivan4k/track",
+      "scroll": [1.0, 1.0],
+      "animations": []
+    },
+    {
+      "danceEvery": 0,
+      "zIndex": 60,
+      "position": [-522, -491],
+      "scale": [1.0, 1.0],
+      "animType": "sparrow",
+      "name": "bg_car",
+      "isPixel": false,
+      "assetPath": "phillyStreets/ivan4k/bg-car",
+      "scroll": [1.0, 1.0],
+      "animations": []
+    },
+    {
+      "danceEvery": 0,
+      "zIndex": 70,
+      "position": [-547, -491],
+      "scale": [1.0, 1.0],
+      "animType": "sparrow",
+      "name": "smoke",
+      "isPixel": false,
+      "assetPath": "phillyStreets/ivan4k/smoke",
+      "scroll": [1.0, 1.0],
+      "alpha": 0.6,
+      "animations": []
+    },
+    {
+      "danceEvery": 0,
+      "zIndex": 180,
+      "position": [-522, -491],
+      "scale": [1.0, 1.0],
+      "animType": "sparrow",
+      "name": "foreground",
+      "isPixel": false,
+      "assetPath": "phillyStreets/ivan4k/foreground",
+      "scroll": [1.0, 1.0],
+      "animations": []
+    },
+    {
+      "danceEvery": 0,
+      "zIndex": 411,
+      "position": [-40, 1010],
+      "scale": [1, 1],
+      "animType": "sparrow",
+      "name": "spraycanPile",
+      "isPixel": false,
+      "assetPath": "SpraycanPile",
+      "scroll": [1, 1],
+      "alpha": 1,
+      "animations": []
+    }
+  ],
+  "cameraZoom": 0.75,
+  "version": "1.0.0",
+  "characters": {
+    "bf": {
+      "zIndex": 400,
+      "position": [1518.5, 1147],
+      "cameraOffsets": [-400, -195]
+    },
+    "dad": {
+      "zIndex": 410,
+      "position": [136, 1217],
+      "cameraOffsets": [505, -145]
+    },
+    "gf": {
+      "zIndex": 390,
+      "position": [819, 962],
+      "cameraOffsets": [0, -75]
+    }
+  },
+  "name": "Philly (Streets) [Ivan4k]",
+  "directory": "weekend1"
+}

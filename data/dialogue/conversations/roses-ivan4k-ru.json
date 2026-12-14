@@ -1,0 +1,118 @@
+﻿{
+  "version": "1.0.0",
+  "backdrop": {
+    "type": "solid",
+    "fadeTime": 2,
+    "color": "#BFB3DFD8"
+  },
+  "music": {
+    "asset": "",
+    "fadeTime": 2,
+    "looped": true
+  },
+  "outro": {
+    "type": "fade",
+    "fadeTime": 1
+  },
+  "dialogue": [
+    {
+      "speaker": "senpai-angry",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Ха! Не плохо для ужасного шерстняного комка!"
+      ]
+    },
+    {
+      "speaker": "senpai-angry",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Но в этот ра-"
+      ]
+    },
+    {
+      "speaker": "darina-pixel",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Эй, Придурок, может хватит орать?"
+      ]
+    },
+    {
+      "speaker": "darina-pixel",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Это не похоже на пример правильного этикета."
+      ]
+    },
+    {
+      "speaker": "senpai-angry",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Закрой пасть."
+      ]
+    },
+    {
+      "speaker": "ivan4k-pixel-scared",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Пожалуйста... разве мы не можем просто пойти?"
+      ]
+    },
+    {
+      "speaker": "senpai-angry",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Не можете пока я не покажу тебе твоё место, тряпка!"
+      ]
+    },
+    {
+      "speaker": "senpai-angry",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Я требую реванш. НЕМЕДЛЯ."
+      ]
+    },
+    {
+      "speaker": "ivan4k-pixel-scared",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Я-я не думаю что я..."
+      ]
+    },
+    {
+      "speaker": "darina-pixel",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Давай, покажи ему, Вань."
+      ]
+    },
+    {
+      "speaker": "ivan4k-pixel-scared",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Окей."
+      ]
+    }
+  ]
+}

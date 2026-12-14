@@ -1,0 +1,49 @@
+import funkin.play.character.MultiAnimateAtlasCharacter;
+import flixel.FlxG;
+import flixel.util.FlxTimer;
+import funkin.play.PlayState;
+import funkin.play.PauseSubState;
+import funkin.graphics.FunkinSprite;
+import funkin.play.character.CharacterType;
+import funkin.play.GameOverSubState;
+import StringTools;
+
+class Ivan4kChristmasCharacter extends MultiAnimateAtlasCharacter
+{
+    public function new()
+    {
+        super('ivan4k-christmas');
+    }
+
+    override function onCreate(event:ScriptEvent):Void
+    {
+        super.onCreate(event);
+        
+        // Устанавливаем кастомные суффиксы для рождественской версии
+        GameOverSubState.musicSuffix = '-ivan4k-christmas';
+        GameOverSubState.blueBallSuffix = '-ivan4k-christmas';
+
+        // Пауза использует обычный суффикс (не рождественский)
+        PauseSubState.musicSuffix = '-ivan4k';
+    }
+
+    override function playAnimation(name:String, restart:Bool, ignoreOther:Bool):Void {
+        super.playAnimation(name, restart, ignoreOther);
+    }
+
+    override function onGameOver(event:ScriptEvent):Void {
+        super.onGameOver(event);
+    }
+
+    override function onSongRetry(event:ScriptEvent):Void {
+        super.onSongRetry(event);
+
+        // Сбрасываем суффиксы при ретрае
+        GameOverSubState.musicSuffix = '-ivan4k-christmas';
+        GameOverSubState.blueBallSuffix = '-ivan4k-christmas';
+
+        PauseSubState.musicSuffix = '-ivan4k';
+
+        this.visible = true;
+    }
+}

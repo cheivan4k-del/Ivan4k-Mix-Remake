@@ -1,0 +1,552 @@
+import flixel.FlxG;
+import flixel.util.FlxTimer;
+import funkin.Conductor;
+import funkin.graphics.shaders.AdjustColorShader;
+import funkin.play.PlayState;
+import funkin.play.character.CharacterType;
+import funkin.play.stage.Stage;
+import flixel.addons.display.FlxBackdrop;
+
+class MallXmasIvan4kStage extends Stage
+{
+  function new()
+  {
+    super('mallXmasIvan4k');
+  }
+
+  var colorShaderBf:AdjustColorShader;
+  var colorShaderGf:AdjustColorShader;
+  var colorShaderDad:AdjustColorShader;
+  var colorShaderBg:AdjustColorShader;
+  var colorShaderGlow:AdjustColorShader;
+  var colorShaderSanta:AdjustColorShader;
+
+  // Smooth note-follow camera nudge.
+  var camTargetNudgeX:Float = 0.0;
+  var camTargetNudgeY:Float = 0.0;
+  var camCurrentNudgeX:Float = 0.0;
+  var camCurrentNudgeY:Float = 0.0;
+  var camAppliedNudgeX:Float = 0.0;
+  var camAppliedNudgeY:Float = 0.0;
+
+  // ---- Туман ----
+  var mistLayer:FlxBackdrop;
+  var mistTimer:Float = 0;
+
+  // ---- Холодный эффект для cocoa-ivan4k ----
+  // Базовые значения (исходные)
+  var baseHueBf:Float = -24;
+  var baseBrightnessBf:Float = -14;
+  var baseContrastBf:Float = 18;
+  var baseSaturationBf:Float = -8;
+
+  var baseHueGf:Float = -22;
+  var baseBrightnessGf:Float = -16;
+  var baseContrastGf:Float = 16;
+  var baseSaturationGf:Float = -10;
+
+  var baseHueDad:Float = -26;
+  var baseBrightnessDad:Float = -12;
+  var baseContrastDad:Float = 20;
+  var baseSaturationDad:Float = -6;
+
+  var baseHueBg:Float = -12;
+  var baseBrightnessBg:Float = -4;
+  var baseContrastBg:Float = 8;
+  var baseSaturationBg:Float = -6;
+
+  var baseHueGlow:Float = -10;
+  var baseBrightnessGlow:Float = 6;
+  var baseContrastGlow:Float = -4;
+  var baseSaturationGlow:Float = -10;
+
+  var baseHueSanta:Float = -24;
+  var baseBrightnessSanta:Float = -14;
+  var baseContrastSanta:Float = 18;
+  var baseSaturationSanta:Float = -8;
+
+  // Холодные значения (во время эффекта)
+  var coldHueShift:Float = -22;
+  var coldBrightnessShift:Float = -18;
+  var coldContrastShift:Float = 6;
+  var coldSaturationShift:Float = -12;
+
+  // Для BF отдельные значения - меньше контраста
+  var coldHueShiftBf:Float = -16;
+  var coldBrightnessShiftBf:Float = -14;
+  var coldContrastShiftBf:Float = 0;
+  var coldSaturationShiftBf:Float = -8;
+
+  // Для фона - сильное затемнение и холод
+  var coldHueShiftBg:Float = -28;
+  var coldBrightnessShiftBg:Float = -38;
+  var coldContrastShiftBg:Float = 4;
+  var coldSaturationShiftBg:Float = -18;
+
+  // Состояние эффекта
+  var isColdEffectActive:Bool = false;
+  var isTransitioning:Bool = false;
+  var transitionProgress:Float = 0.0;
+  var transitionDirection:Int = 0;
+  var transitionDuration:Float = 5.0;
+  var transitionOutDuration:Float = 4.0;
+
+  // Тайминги (в миллисекундах)
+  static inline var COLD_START_MS:Float = 66200;
+  static inline var COLD_END_MS:Float = 88290;
+
+  var coldEffectFullyActive:Bool = false;
+  var coldEffectFullyReverted:Bool = true;
+
+  function ensureShaders():Void
+  {
+    if (colorShaderBf != null) return;
+
+    colorShaderBf = new AdjustColorShader();
+    colorShaderBf.hue = baseHueBf;
+    colorShaderBf.brightness = baseBrightnessBf;
+    colorShaderBf.contrast = baseContrastBf;
+    colorShaderBf.saturation = baseSaturationBf;
+
+    colorShaderGf = new AdjustColorShader();
+    colorShaderGf.hue = baseHueGf;
+    colorShaderGf.brightness = baseBrightnessGf;
+    colorShaderGf.contrast = baseContrastGf;
+    colorShaderGf.saturation = baseSaturationGf;
+
+    colorShaderDad = new AdjustColorShader();
+    colorShaderDad.hue = baseHueDad;
+    colorShaderDad.brightness = baseBrightnessDad;
+    colorShaderDad.contrast = baseContrastDad;
+    colorShaderDad.saturation = baseSaturationDad;
+
+    colorShaderBg = new AdjustColorShader();
+    colorShaderBg.hue = baseHueBg;
+    colorShaderBg.brightness = baseBrightnessBg;
+    colorShaderBg.contrast = baseContrastBg;
+    colorShaderBg.saturation = baseSaturationBg;
+
+    colorShaderGlow = new AdjustColorShader();
+    colorShaderGlow.hue = baseHueGlow;
+    colorShaderGlow.brightness = baseBrightnessGlow;
+    colorShaderGlow.contrast = baseContrastGlow;
+    colorShaderGlow.saturation = baseSaturationGlow;
+
+    colorShaderSanta = new AdjustColorShader();
+    colorShaderSanta.hue = baseHueSanta;
+    colorShaderSanta.brightness = baseBrightnessSanta;
+    colorShaderSanta.contrast = baseContrastSanta;
+    colorShaderSanta.saturation = baseSaturationSanta;
+  }
+
+  function applyBackgroundShaders():Void
+  {
+    ensureShaders();
+
+    var backdrop = getNamedProp('mallBackdrop');
+    if (backdrop != null) backdrop.shader = colorShaderBg;
+
+    var escalators = getNamedProp('mallEscalators');
+    if (escalators != null) escalators.shader = colorShaderBg;
+
+    var tree = getNamedProp('mallCenterTree');
+    if (tree != null) tree.shader = colorShaderBg;
+
+    var snow = getNamedProp('mallSnowForeground');
+    if (snow != null) snow.shader = colorShaderBg;
+
+    var glow = getNamedProp('mallColdGlow');
+    if (glow != null) glow.shader = colorShaderGlow;
+
+    var santa = getNamedProp('santa');
+    if (santa != null) santa.shader = colorShaderSanta;
+
+    var evin = getNamedProp('evin');
+    if (evin != null) evin.shader = colorShaderSanta;
+
+    var naomi = getNamedProp('naomi');
+    if (naomi != null) naomi.shader = colorShaderSanta;
+
+    var nive = getNamedProp('nive');
+    if (nive != null) nive.shader = colorShaderSanta;
+
+    var gordey = getNamedProp('gordey');
+    if (gordey != null) gordey.shader = colorShaderSanta;
+
+    var jamSkrimer = getNamedProp('jamSkrimer');
+    if (jamSkrimer != null) jamSkrimer.shader = colorShaderSanta;
+
+    var makrsusNonem = getNamedProp('makrsusNonem');
+    if (makrsusNonem != null) makrsusNonem.shader = colorShaderSanta;
+
+    var bwMironTarmitch = getNamedProp('bwMironTarmitch');
+    if (bwMironTarmitch != null) bwMironTarmitch.shader = colorShaderSanta;
+  }
+
+  // ---- Создание тумана ----
+  function createMistLayer():Void
+  {
+    if (mistLayer != null) return;
+    if (PlayState.instance == null || PlayState.instance.currentStage == null) return;
+
+    mistLayer = new FlxBackdrop(Paths.image('christmas/ivan4k/mistFront', 'week5'), 0x01);
+    mistLayer.setPosition(-650, -400);
+    mistLayer.scrollFactor.set(1.2, 1.2);
+    mistLayer.zIndex = 999999; // Поверх всего
+    mistLayer.blend = 0;
+    mistLayer.color = 0xFF5c5c5c;
+    mistLayer.alpha = 0.0; // Изначально невидим
+    mistLayer.velocity.x = 172; // Движение вправо
+    mistLayer.visible = true;
+
+    PlayState.instance.currentStage.add(mistLayer);
+    PlayState.instance.currentStage.refresh();
+  }
+
+  function removeMistLayer():Void
+  {
+    if (mistLayer == null) return;
+    try
+    {
+      if (PlayState.instance != null && PlayState.instance.currentStage != null)
+      {
+        PlayState.instance.currentStage.remove(mistLayer, true);
+        PlayState.instance.currentStage.refresh();
+      }
+    }
+    catch (_:Dynamic) {}
+    mistLayer = null;
+  }
+
+  function updateMist(elapsed:Float, progress:Float):Void
+  {
+    if (mistLayer == null) return;
+
+    // progress: 0 = туман невидим, 1 = туман полностью видим
+    mistLayer.alpha = progress * 0.85; // Максимальная прозрачность 0.85
+
+    // Анимация покачивания
+    mistTimer += elapsed;
+    mistLayer.y = -400 + (Math.sin(mistTimer * 0.35) * 28);
+  }
+
+  function buildStage()
+  {
+    super.buildStage();
+    applyBackgroundShaders();
+    resetColdEffect();
+    createMistLayer();
+  }
+
+  function onCreate(event:ScriptEvent):Void
+  {
+    super.onCreate(event);
+    applyBackgroundShaders();
+    resetColdEffect();
+    createMistLayer();
+  }
+
+  override function addCharacter(character:BaseCharacter, charType:CharacterType):Void
+  {
+    super.addCharacter(character, charType);
+    ensureShaders();
+
+    switch (charType)
+    {
+      case CharacterType.BF:
+        character.shader = colorShaderBf;
+      case CharacterType.GF:
+        character.shader = colorShaderGf;
+      case CharacterType.DAD:
+        character.shader = colorShaderDad;
+      default:
+    }
+  }
+
+  function onNoteHit(event:HitNoteScriptEvent):Void
+  {
+    super.onNoteHit(event);
+    if (event == null || event.note == null || event.note.noteData == null) return;
+
+    var dir:Int = event.note.noteData.getDirection();
+    var mustHit:Bool = event.note.noteData.getMustHitNote();
+
+    var mult:Float = mustHit ? 1.0 : 0.75;
+    var pushX:Float = 19.0 * mult;
+    var pushY:Float = 14.0 * mult;
+
+    switch (dir)
+    {
+      case 0: camTargetNudgeX -= pushX;
+      case 1: camTargetNudgeY += pushY;
+      case 2: camTargetNudgeY -= pushY;
+      case 3: camTargetNudgeX += pushX;
+      default:
+    }
+
+    if (camTargetNudgeX > 33) camTargetNudgeX = 33;
+    if (camTargetNudgeX < -33) camTargetNudgeX = -33;
+    if (camTargetNudgeY > 25) camTargetNudgeY = 25;
+    if (camTargetNudgeY < -25) camTargetNudgeY = -25;
+  }
+
+  // ---- Логика холодного эффекта ----
+  function resetColdEffect():Void
+  {
+    isColdEffectActive = false;
+    isTransitioning = false;
+    transitionProgress = 0.0;
+    transitionDirection = 0;
+    coldEffectFullyActive = false;
+    coldEffectFullyReverted = true;
+
+    applyShaderValues(0.0);
+    if (mistLayer != null) mistLayer.alpha = 0.0;
+  }
+
+  function isCocoaIvan4k():Bool
+  {
+    var ps = PlayState.instance;
+    if (ps == null) return false;
+    try
+    {
+      if (ps.currentSong == null || ps.currentSong.id != 'cocoa') return false;
+      if (ps.currentVariation != 'ivan4k') return false;
+    }
+    catch (_:Dynamic)
+    {
+      return false;
+    }
+    return true;
+  }
+
+  function updateColdEffect(elapsed:Float):Void
+  {
+    if (!isCocoaIvan4k())
+    {
+      if (isColdEffectActive || isTransitioning || !coldEffectFullyReverted)
+      {
+        resetColdEffect();
+        applyShaderValues(0.0);
+        if (mistLayer != null) mistLayer.alpha = 0.0;
+      }
+      return;
+    }
+
+    var songPos:Float = 0.0;
+    try { songPos = Conductor.instance.songPosition; } catch (_:Dynamic) { return; }
+
+    // Начало эффекта
+    if (songPos >= COLD_START_MS && songPos < COLD_END_MS && 
+        !isColdEffectActive && !isTransitioning && coldEffectFullyReverted)
+    {
+      isTransitioning = true;
+      transitionDirection = 1;
+      transitionProgress = 0.0;
+      coldEffectFullyReverted = false;
+    }
+
+    // Конец эффекта - начинаем возврат
+    if (songPos >= COLD_END_MS && isColdEffectActive && !isTransitioning)
+    {
+      isTransitioning = true;
+      transitionDirection = -1;
+      transitionProgress = 0.0;
+    }
+
+    // Обновление перехода
+    if (isTransitioning)
+    {
+      var speed:Float = (transitionDirection == 1) ? (1.0 / transitionDuration) : (1.0 / transitionOutDuration);
+      transitionProgress += elapsed * speed;
+
+      if (transitionProgress >= 1.0)
+      {
+        transitionProgress = 1.0;
+        isTransitioning = false;
+
+        if (transitionDirection == 1)
+        {
+          isColdEffectActive = true;
+          coldEffectFullyActive = true;
+          applyShaderValues(1.0);
+          if (mistLayer != null) mistLayer.alpha = 0.85;
+        }
+        else
+        {
+          isColdEffectActive = false;
+          coldEffectFullyActive = false;
+          coldEffectFullyReverted = true;
+          applyShaderValues(0.0);
+          if (mistLayer != null) mistLayer.alpha = 0.0;
+          return;
+        }
+      }
+
+      // Применяем текущие значения
+      var t:Float = transitionProgress;
+      
+      if (transitionDirection == 1)
+      {
+        var eased:Float = t * t * (3.0 - 2.0 * t);
+        applyShaderValues(eased);
+        updateMist(elapsed, eased);
+      }
+      else
+      {
+        var eased:Float = 1.0 - (t * t * (3.0 - 2.0 * t));
+        applyShaderValues(eased);
+        updateMist(elapsed, eased);
+      }
+    }
+  }
+
+  function applyShaderValues(progress:Float):Void
+  {
+    // BF
+    if (colorShaderBf != null)
+    {
+      colorShaderBf.hue = baseHueBf + coldHueShiftBf * progress;
+      colorShaderBf.brightness = baseBrightnessBf + coldBrightnessShiftBf * progress;
+      colorShaderBf.contrast = baseContrastBf + coldContrastShiftBf * progress;
+      colorShaderBf.saturation = baseSaturationBf + coldSaturationShiftBf * progress;
+    }
+
+    // GF
+    if (colorShaderGf != null)
+    {
+      colorShaderGf.hue = baseHueGf + coldHueShift * progress;
+      colorShaderGf.brightness = baseBrightnessGf + coldBrightnessShift * progress;
+      colorShaderGf.contrast = baseContrastGf + coldContrastShift * progress;
+      colorShaderGf.saturation = baseSaturationGf + coldSaturationShift * progress;
+    }
+
+    // DAD
+    if (colorShaderDad != null)
+    {
+      colorShaderDad.hue = baseHueDad + coldHueShift * progress;
+      colorShaderDad.brightness = baseBrightnessDad + coldBrightnessShift * progress;
+      colorShaderDad.contrast = baseContrastDad + coldContrastShift * progress;
+      colorShaderDad.saturation = baseSaturationDad + coldSaturationShift * progress;
+    }
+
+    // ФОН
+    if (colorShaderBg != null)
+    {
+      colorShaderBg.hue = baseHueBg + coldHueShiftBg * progress;
+      colorShaderBg.brightness = baseBrightnessBg + coldBrightnessShiftBg * progress;
+      colorShaderBg.contrast = baseContrastBg + coldContrastShiftBg * progress;
+      colorShaderBg.saturation = baseSaturationBg + coldSaturationShiftBg * progress;
+    }
+
+    // Свечение
+    if (colorShaderGlow != null)
+    {
+      colorShaderGlow.hue = baseHueGlow + coldHueShiftBg * progress * 0.7;
+      colorShaderGlow.brightness = baseBrightnessGlow + coldBrightnessShiftBg * progress * 0.6;
+      colorShaderGlow.contrast = baseContrastGlow + coldContrastShiftBg * progress * 0.4;
+      colorShaderGlow.saturation = baseSaturationGlow + coldSaturationShiftBg * progress * 0.6;
+    }
+
+    // Санта и остальные
+    if (colorShaderSanta != null)
+    {
+      colorShaderSanta.hue = baseHueSanta + coldHueShift * progress;
+      colorShaderSanta.brightness = baseBrightnessSanta + coldBrightnessShift * progress;
+      colorShaderSanta.contrast = baseContrastSanta + coldContrastShift * progress;
+      colorShaderSanta.saturation = baseSaturationSanta + coldSaturationShift * progress;
+    }
+  }
+
+  // ---- Основной update ----
+  function onUpdate(event:UpdateScriptEvent):Void
+  {
+    super.onUpdate(event);
+
+    var elapsed = event != null ? event.elapsed : 0.016;
+    updateColdEffect(elapsed);
+
+    // Обновляем туман даже когда эффект активен
+    if (isColdEffectActive && mistLayer != null)
+    {
+      mistTimer += elapsed;
+      mistLayer.y = -400 + (Math.sin(mistTimer * 0.35) * 28);
+    }
+
+    // Камера
+    var ps:Dynamic = null;
+    try { ps = PlayState.instance; } catch (_:Dynamic) {}
+    if (ps == null || ps.cameraFollowPoint == null) return;
+
+    var targetDecay = elapsed * 6.0;
+    if (targetDecay > 1) targetDecay = 1;
+    camTargetNudgeX += (0 - camTargetNudgeX) * targetDecay;
+    camTargetNudgeY += (0 - camTargetNudgeY) * targetDecay;
+
+    var smooth = elapsed * 10.0;
+    if (smooth > 1) smooth = 1;
+    camCurrentNudgeX += (camTargetNudgeX - camCurrentNudgeX) * smooth;
+    camCurrentNudgeY += (camTargetNudgeY - camCurrentNudgeY) * smooth;
+
+    var dx = camCurrentNudgeX - camAppliedNudgeX;
+    var dy = camCurrentNudgeY - camAppliedNudgeY;
+    ps.cameraFollowPoint.x += dx;
+    ps.cameraFollowPoint.y += dy;
+    camAppliedNudgeX = camCurrentNudgeX;
+    camAppliedNudgeY = camCurrentNudgeY;
+  }
+
+  function clearCameraNudge():Void
+  {
+    var ps:Dynamic = null;
+    try { ps = PlayState.instance; } catch (_:Dynamic) {}
+    if (ps != null && ps.cameraFollowPoint != null)
+    {
+      ps.cameraFollowPoint.x -= camAppliedNudgeX;
+      ps.cameraFollowPoint.y -= camAppliedNudgeY;
+    }
+
+    camTargetNudgeX = 0;
+    camTargetNudgeY = 0;
+    camCurrentNudgeX = 0;
+    camCurrentNudgeY = 0;
+    camAppliedNudgeX = 0;
+    camAppliedNudgeY = 0;
+  }
+
+  function onSongRetry(event:ScriptEvent):Void
+  {
+    super.onSongRetry(event);
+    clearCameraNudge();
+    resetColdEffect();
+    applyShaderValues(0.0);
+    if (mistLayer != null) mistLayer.alpha = 0.0;
+  }
+
+  function onGameOver(event:ScriptEvent):Void
+  {
+    super.onGameOver(event);
+    clearCameraNudge();
+    resetColdEffect();
+    applyShaderValues(0.0);
+    if (mistLayer != null) mistLayer.alpha = 0.0;
+  }
+
+  function onSongEnd(event:ScriptEvent):Void
+  {
+    super.onSongEnd(event);
+    clearCameraNudge();
+    resetColdEffect();
+    applyShaderValues(0.0);
+    if (mistLayer != null) mistLayer.alpha = 0.0;
+  }
+
+  function onDestroy(event:ScriptEvent):Void
+  {
+    super.onDestroy(event);
+    clearCameraNudge();
+    resetColdEffect();
+    applyShaderValues(0.0);
+    removeMistLayer();
+  }
+}

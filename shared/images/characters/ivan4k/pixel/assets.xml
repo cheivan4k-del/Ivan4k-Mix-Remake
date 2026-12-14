@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Created with Funkin Packer v0.1.3 https://neeeoo.github.io/funkin-packer/
+-->
+<TextureAtlas imagePath="texture.png" width="387" height="342">
+	<SubTexture name="MissDown1" x="1" y="1" width="60" height="66" frameX="-37" frameY="-42" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="MissDown2" x="1" y="68" width="62" height="65" frameX="-36" frameY="-43" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="MissDown3" x="1" y="68" width="62" height="65" frameX="-36" frameY="-43" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="MissLeft1" x="1" y="134" width="66" height="67" frameX="-29" frameY="-41" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="MissLeft2" x="62" y="1" width="66" height="66" frameX="-29" frameY="-42" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="MissLeft3" x="62" y="1" width="66" height="66" frameX="-29" frameY="-42" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="MissRight1" x="1" y="202" width="65" height="66" frameX="-39" frameY="-41" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="MissRight2" x="64" y="68" width="65" height="64" frameX="-39" frameY="-43" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="MissRight3" x="64" y="68" width="65" height="64" frameX="-39" frameY="-43" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="MissUp1" x="1" y="269" width="65" height="72" frameX="-32" frameY="-36" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="MissUp2" x="67" y="202" width="66" height="70" frameX="-32" frameY="-38" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="MissUp3" x="67" y="202" width="66" height="70" frameX="-32" frameY="-38" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="down1" x="129" y="1" width="60" height="66" frameX="-37" frameY="-42" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="down2" x="129" y="1" width="60" height="66" frameX="-37" frameY="-42" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="down3" x="67" y="273" width="59" height="68" frameX="-38" frameY="-40" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="down4" x="68" y="133" width="59" height="68" frameX="-38" frameY="-40" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="down5" x="68" y="133" width="59" height="68" frameX="-38" frameY="-40" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="down6" x="68" y="133" width="59" height="68" frameX="-38" frameY="-40" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="down7" x="68" y="133" width="59" height="68" frameX="-38" frameY="-40" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle01" x="130" y="68" width="60" height="64" frameX="-37" frameY="-44" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle02" x="130" y="68" width="60" height="64" frameX="-37" frameY="-44" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle03" x="127" y="273" width="60" height="65" frameX="-37" frameY="-43" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle04" x="127" y="273" width="60" height="65" frameX="-37" frameY="-43" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle05" x="128" y="133" width="59" height="66" frameX="-38" frameY="-42" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle06" x="128" y="133" width="59" height="66" frameX="-38" frameY="-42" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle07" x="191" y="1" width="59" height="68" frameX="-38" frameY="-40" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle08" x="191" y="1" width="59" height="68" frameX="-38" frameY="-40" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle09" x="188" y="133" width="59" height="69" frameX="-38" frameY="-39" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle10" x="188" y="133" width="59" height="69" frameX="-38" frameY="-39" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle11" x="251" y="1" width="59" height="69" frameX="-38" frameY="-39" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle12" x="251" y="1" width="59" height="69" frameX="-38" frameY="-39" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle13" x="251" y="1" width="59" height="69" frameX="-38" frameY="-39" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle14" x="251" y="1" width="59" height="69" frameX="-38" frameY="-39" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="left1" x="188" y="203" width="66" height="67" frameX="-29" frameY="-41" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="left2" x="311" y="1" width="66" height="67" frameX="-29" frameY="-41" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="left3" x="188" y="271" width="66" height="68" frameX="-29" frameY="-40" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="left4" x="248" y="71" width="66" height="68" frameX="-29" frameY="-40" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="left5" x="248" y="71" width="66" height="68" frameX="-29" frameY="-40" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="left6" x="248" y="71" width="66" height="68" frameX="-29" frameY="-40" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="left7" x="248" y="71" width="66" height="68" frameX="-29" frameY="-40" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="right1" x="255" y="140" width="65" height="64" frameX="-39" frameY="-43" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="right2" x="255" y="140" width="65" height="64" frameX="-39" frameY="-43" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="right3" x="255" y="205" width="65" height="64" frameX="-39" frameY="-43" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="right4" x="315" y="69" width="65" height="64" frameX="-39" frameY="-43" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="right5" x="315" y="69" width="65" height="64" frameX="-39" frameY="-43" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="right6" x="315" y="69" width="65" height="64" frameX="-39" frameY="-43" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="right7" x="315" y="69" width="65" height="64" frameX="-39" frameY="-43" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="up1" x="255" y="270" width="65" height="71" frameX="-32" frameY="-37" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="up2" x="255" y="270" width="65" height="71" frameX="-32" frameY="-37" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="up3" x="321" y="134" width="65" height="70" frameX="-32" frameY="-38" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="up4" x="321" y="205" width="65" height="69" frameX="-32" frameY="-39" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="up5" x="321" y="205" width="65" height="69" frameX="-32" frameY="-39" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="up6" x="321" y="205" width="65" height="69" frameX="-32" frameY="-39" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="up7" x="321" y="205" width="65" height="69" frameX="-32" frameY="-39" frameWidth="128" frameHeight="128"/>
+</TextureAtlas>

@@ -1,0 +1,574 @@
+// MainMenuIvan4kIcon.hxc
+// ЧИСТАЯ ВЕРСИЯ: Без анимации плющения
+
+import funkin.modding.module.Module;
+import funkin.ui.mainmenu.MainMenuState;
+import funkin.save.Save;
+import flixel.FlxG;
+import flixel.FlxSprite;
+import flixel.text.FlxText;
+import flixel.text.FlxTextBorderStyle;
+import flixel.tweens.FlxTween;
+import flixel.tweens.FlxEase;
+import flixel.util.FlxTimer;
+import flixel.util.FlxColor;
+import funkin.Paths;
+
+class MainMenuIvan4kIcon extends Module
+{
+  public static inline var MAINMENU_EXTRAS_KEY:String = "ivan4kMix.mainMenuExtras";
+  var icon:FlxSprite = null;
+  var counterText:FlxText = null;
+  var added:Bool = false;
+
+  var baseImage:String = "mainmenu/Ivan4k";
+  var happyImage:String = "mainmenu/Ivan4k-happy";
+  var explosion1Image:String = "mainmenu/Ivan4k-explosion1";
+  var explosion2Image:String = "mainmenu/Ivan4k-explosion2";
+  var explosionSound:String = "mainmenu/Ivan4k-explosion";
+  var clickSound:String = "mainmenu/Ivan4k";
+
+  var iconSize:Int = 96;
+  var margin:Int = 12;
+
+  var resetTimer:FlxTimer = null;
+  var clickCount:Int = 0;
+  var maxClicks:Int = 100;
+  var exploded:Bool = false;
+  var explosionTimer2:FlxTimer = null;
+  var explosionTimerHide:FlxTimer = null;
+  
+  // Для плавного появления/исчезновения текста
+  var textVisible:Bool = false;
+  var hideTimer:FlxTimer = null;
+  var isHiding:Bool = false;
+
+  // Для F4
+  var lastScreenWidth:Int = 0;
+  var lastScreenHeight:Int = 0;
+  var lastFullscreen:Bool = false;
+
+  var wasInMainMenu:Bool = false;
+  var explosionComplete:Bool = false;
+
+  public function new()
+  {
+    super('MainMenuIvan4kIcon');
+    
+    try
+    {
+      lastScreenWidth = FlxG.width;
+      lastScreenHeight = FlxG.height;
+      lastFullscreen = FlxG.fullscreen;
+    }
+    catch (_:Dynamic) {}
+  }
+
+  override function onStateChangeEnd(event:Dynamic):Void
+  {
+    super.onStateChangeEnd(event);
+
+    try
+    {
+      if (event != null && Std.isOfType(event.targetState, MainMenuState))
+      {
+        trace("Вход в главное меню обнаружен!");
+        
+        if (explosionComplete)
+        {
+          trace("Сброс после завершённого взрыва");
+          clickCount = 0;
+          exploded = false;
+          explosionComplete = false;
+          textVisible = false;
+        }
+        
+        added = false;
+        wasInMainMenu = false;
+      }
+      else if (event != null && !Std.isOfType(event.targetState, MainMenuState))
+      {
+        trace("Выход из главного меню обнаружен!");
+        cleanup();
+      }
+    }
+    catch (e:Dynamic) 
+    {
+      trace("Ошибка в onStateChangeEnd: " + e);
+    }
+  }
+
+  function isMainMenuExtrasEnabled():Bool
+  {
+    if (Save.instance == null || Save.instance.modOptions == null) return true;
+
+    var raw:Dynamic = null;
+    try { raw = Save.instance.modOptions.get(MAINMENU_EXTRAS_KEY); } catch (_:Dynamic) {}
+
+    var s:String = "";
+    try { s = ("" + raw).toLowerCase(); } catch (_:Dynamic) {}
+    if (s == "hidden" || s == "off" || s == "disabled" || s == "false" || s == "0") return false;
+
+    return true;
+  }
+
+  override function onUpdate(event:Dynamic):Void
+  {
+    super.onUpdate(event);
+
+    if (!isMainMenuExtrasEnabled())
+    {
+      cleanup();
+      wasInMainMenu = false;
+      return;
+    }
+
+    var isMainMenu:Bool = Std.isOfType(FlxG.state, MainMenuState);
+    
+    if (wasInMainMenu && !isMainMenu)
+    {
+      trace("Покинули главное меню");
+      wasInMainMenu = false;
+      return;
+    }
+
+    if (!isMainMenu) return;
+
+    wasInMainMenu = true;
+
+    var hasSubState:Bool = false;
+    try { hasSubState = (FlxG.state.subState != null); } catch (_:Dynamic) {}
+    if (hasSubState) return;
+
+    checkScreenChange();
+
+    var mainMenu:Dynamic = FlxG.state;
+
+    if (!added && !exploded) 
+    {
+      trace("Создаём иконку в главном меню");
+      createIcon(mainMenu);
+    }
+    
+    if (icon == null) return;
+
+    if (exploded) return;
+
+    updateIconPosition();
+    updateCounterPosition();
+
+    var clickHandled:Bool = false;
+
+    // Touch input (mobile)
+    try
+    {
+      var touches = FlxG.touches.list;
+      if (touches != null)
+      {
+        for (touch in touches)
+        {
+          if (touch != null && touch.justPressed)
+          {
+            var tx:Float = touch.x;
+            var ty:Float = touch.y;
+            if (tx >= icon.x && tx < icon.x + icon.width && ty >= icon.y && ty < icon.y + icon.height)
+            {
+              onIconClick();
+              clickHandled = true;
+              break;
+            }
+          }
+        }
+      }
+    }
+    catch (_:Dynamic) {}
+
+    if (!clickHandled)
+    {
+      try
+      {
+        if (FlxG.mouse.justPressed)
+        {
+          var mp = FlxG.mouse.getWorldPosition();
+          if (icon.overlapsPoint(mp, true, FlxG.camera))
+          {
+            onIconClick();
+          }
+        }
+      }
+      catch (_:Dynamic) {}
+    }
+  }
+
+  function checkScreenChange():Void
+  {
+    try
+    {
+      var currentWidth:Int = FlxG.width;
+      var currentHeight:Int = FlxG.height;
+      var currentFullscreen:Bool = FlxG.fullscreen;
+
+      if (currentWidth != lastScreenWidth || 
+          currentHeight != lastScreenHeight || 
+          currentFullscreen != lastFullscreen)
+      {
+        trace("Обнаружено изменение экрана! Переинициализация иконки...");
+        
+        lastScreenWidth = currentWidth;
+        lastScreenHeight = currentHeight;
+        lastFullscreen = currentFullscreen;
+
+        reinitializeIcon();
+      }
+    }
+    catch (_:Dynamic) {}
+  }
+
+  function reinitializeIcon():Void
+  {
+    if (icon == null) return;
+
+    try
+    {
+      var wasExploded:Bool = exploded;
+      var currentClicks:Int = clickCount;
+
+      icon.destroy();
+      icon = null;
+      
+      if (counterText != null)
+      {
+        counterText.destroy();
+        counterText = null;
+      }
+
+      if (!wasExploded)
+      {
+        var mainMenu:Dynamic = FlxG.state;
+        if (Std.isOfType(mainMenu, MainMenuState))
+        {
+          createIcon(mainMenu);
+          clickCount = currentClicks;
+          updateCounterText();
+          
+          trace("Иконка переинициализирована успешно!");
+        }
+      }
+    }
+    catch (e:Dynamic)
+    {
+      trace("Ошибка при переинициализации иконки: " + e);
+      icon = null;
+      counterText = null;
+    }
+  }
+
+  function updateIconPosition():Void
+  {
+    if (icon == null) return;
+    
+    try
+    {
+      icon.x = FlxG.width - iconSize - margin;
+      icon.y = margin;
+    }
+    catch (_:Dynamic) {}
+  }
+
+  function updateCounterPosition():Void
+  {
+    if (counterText == null || icon == null) return;
+    
+    try
+    {
+      counterText.x = icon.x + (iconSize / 2) - (counterText.width / 2);
+      counterText.y = icon.y + iconSize + 8;
+    }
+    catch (_:Dynamic) {}
+  }
+
+  function updateCounterText():Void
+  {
+    if (counterText == null) return;
+    
+    try
+    {
+      counterText.text = clickCount + " / " + maxClicks;
+      counterText.x = icon.x + (iconSize / 2) - (counterText.width / 2);
+    }
+    catch (_:Dynamic) {}
+  }
+
+  function resetHideTimer():Void
+  {
+    if (hideTimer != null)
+    {
+      try { hideTimer.cancel(); hideTimer.destroy(); } catch (_:Dynamic) {}
+      hideTimer = null;
+    }
+    
+    if (!textVisible && counterText != null)
+    {
+      isHiding = false;
+      textVisible = true;
+      FlxTween.cancelTweensOf(counterText);
+      FlxTween.tween(counterText, {alpha: 1}, 0.2, {ease: FlxEase.quadOut});
+    }
+    
+    hideTimer = new FlxTimer();
+    hideTimer.start(5.0, function(_)
+    {
+      if (counterText != null && !exploded)
+      {
+        isHiding = true;
+        textVisible = false;
+        FlxTween.tween(counterText, {alpha: 0}, 0.4, {
+          ease: FlxEase.quadOut,
+          onComplete: function(_)
+          {
+            isHiding = false;
+          }
+        });
+      }
+      hideTimer = null;
+    });
+  }
+
+  function createIcon(mainMenu:Dynamic):Void
+  {
+    if (icon != null)
+    {
+      try { icon.destroy(); } catch (_:Dynamic) {}
+      icon = null;
+    }
+    
+    if (counterText != null)
+    {
+      try { counterText.destroy(); } catch (_:Dynamic) {}
+      counterText = null;
+    }
+
+    added = true;
+    icon = new FlxSprite();
+    icon.scrollFactor.set(0, 0);
+
+    try
+    {
+      icon.loadGraphic(Paths.image(baseImage));
+      icon.setGraphicSize(iconSize, iconSize);
+      icon.updateHitbox();
+      icon.antialiasing = true;
+      updateIconPosition();
+      mainMenu.add(icon);
+      
+      counterText = new FlxText(0, 0, 0, "0 / " + maxClicks, 18);
+      counterText.setFormat("VCR OSD Mono", 18, 0xFFFFFFFF, "center", FlxTextBorderStyle.OUTLINE, 0xFF000000);
+      counterText.scrollFactor.set(0, 0);
+      counterText.alpha = 0;
+      counterText.antialiasing = true;
+      updateCounterPosition();
+      mainMenu.add(counterText);
+      
+      textVisible = false;
+      isHiding = false;
+      
+      trace("Иконка создана успешно! Кликов: " + clickCount + ", Взорвана: " + exploded);
+    }
+    catch (e:Dynamic)
+    {
+      trace("Ошибка при создании иконки: " + e);
+      icon = null;
+      counterText = null;
+      added = false;
+    }
+  }
+
+  function onIconClick():Void
+  {
+    if (icon == null || exploded) return;
+
+    clickCount++;
+    trace("Клик по иконке! Счётчик: " + clickCount + "/" + maxClicks);
+
+    // Показываем текст при первом клике
+    if (!textVisible && counterText != null)
+    {
+      textVisible = true;
+      isHiding = false;
+      FlxTween.cancelTweensOf(counterText);
+      FlxTween.tween(counterText, {alpha: 1}, 0.2, {ease: FlxEase.quadOut});
+    }
+    
+    updateCounterText();
+    resetHideTimer();
+
+    if (clickCount >= maxClicks)
+    {
+      startExplosionSequence();
+      return;
+    }
+
+    // Звук
+    try { FlxG.sound.play(Paths.sound(clickSound)); } catch (_:Dynamic) {}
+
+    // Счастливая иконка
+    try
+    {
+      icon.loadGraphic(Paths.image(happyImage));
+      icon.setGraphicSize(iconSize, iconSize);
+      icon.updateHitbox();
+      updateIconPosition();
+    }
+    catch (_:Dynamic) {}
+
+    if (resetTimer != null)
+    {
+      try { resetTimer.cancel(); resetTimer.destroy(); } catch (_:Dynamic) {}
+      resetTimer = null;
+    }
+
+    resetTimer = new FlxTimer();
+    resetTimer.start(0.8, function(_)
+    {
+      if (icon == null || exploded) return;
+      try
+      {
+        icon.loadGraphic(Paths.image(baseImage));
+        icon.setGraphicSize(iconSize, iconSize);
+        icon.updateHitbox();
+        updateIconPosition();
+      }
+      catch (_:Dynamic) {}
+    });
+  }
+
+  function startExplosionSequence():Void
+  {
+    if (icon == null || exploded) return;
+    exploded = true;
+    
+    trace("ВЗРЫВ! 100 кликов достигнуто!");
+
+    if (counterText != null)
+    {
+      if (hideTimer != null)
+      {
+        try { hideTimer.cancel(); hideTimer.destroy(); } catch (_:Dynamic) {}
+        hideTimer = null;
+      }
+      FlxTween.tween(counterText, {alpha: 0}, 0.3, {ease: FlxEase.quadOut});
+    }
+
+    if (resetTimer != null)
+    {
+      try { resetTimer.cancel(); resetTimer.destroy(); } catch (_:Dynamic) {}
+      resetTimer = null;
+    }
+
+    var origX:Float = FlxG.width - iconSize - margin;
+    var origY:Float = margin;
+
+    try
+    {
+      icon.loadGraphic(Paths.image(explosion1Image));
+      icon.setGraphicSize(iconSize, iconSize);
+      icon.updateHitbox();
+      icon.x = origX;
+      icon.y = origY;
+      FlxG.sound.play(Paths.sound(explosionSound));
+    }
+    catch (_:Dynamic) {}
+
+    if (explosionTimer2 != null)
+    {
+      try { explosionTimer2.cancel(); explosionTimer2.destroy(); } catch (_:Dynamic) {}
+      explosionTimer2 = null;
+    }
+    explosionTimer2 = new FlxTimer();
+    explosionTimer2.start(1.0, function(_)
+    {
+      if (icon == null) return;
+      try
+      {
+        icon.loadGraphic(Paths.image(explosion2Image));
+        icon.setGraphicSize(iconSize, iconSize);
+        icon.updateHitbox();
+        icon.x = origX;
+        icon.y = origY;
+      }
+      catch (_:Dynamic) {}
+    });
+
+    if (explosionTimerHide != null)
+    {
+      try { explosionTimerHide.cancel(); explosionTimerHide.destroy(); } catch (_:Dynamic) {}
+      explosionTimerHide = null;
+    }
+    explosionTimerHide = new FlxTimer();
+    explosionTimerHide.start(3.0, function(_)
+    {
+      if (icon != null)
+      {
+        try { icon.destroy(); } catch (_:Dynamic) {}
+        icon = null;
+      }
+      if (counterText != null)
+      {
+        try { counterText.destroy(); } catch (_:Dynamic) {}
+        counterText = null;
+      }
+      
+      explosionComplete = true;
+      trace("Иконка удалена после взрыва. Взрыв завершён!");
+    });
+  }
+
+  function cleanup():Void
+  {
+    trace("Очистка модуля mainmenu/Ivan4kIcon");
+    
+    if (resetTimer != null)
+    {
+      try { resetTimer.cancel(); resetTimer.destroy(); } catch (_:Dynamic) {}
+      resetTimer = null;
+    }
+    if (explosionTimer2 != null)
+    {
+      try { explosionTimer2.cancel(); explosionTimer2.destroy(); } catch (_:Dynamic) {}
+      explosionTimer2 = null;
+    }
+    if (explosionTimerHide != null)
+    {
+      try { explosionTimerHide.cancel(); explosionTimerHide.destroy(); } catch (_:Dynamic) {}
+      explosionTimerHide = null;
+    }
+    if (hideTimer != null)
+    {
+      try { hideTimer.cancel(); hideTimer.destroy(); } catch (_:Dynamic) {}
+      hideTimer = null;
+    }
+    if (icon != null)
+    {
+      try { icon.destroy(); } catch (_:Dynamic) {}
+      icon = null;
+    }
+    if (counterText != null)
+    {
+      try { counterText.destroy(); } catch (_:Dynamic) {}
+      counterText = null;
+    }
+    added = false;
+    textVisible = false;
+    isHiding = false;
+  }
+
+  override function onDestroy(event:Dynamic):Void
+  {
+    super.onDestroy(event);
+    cleanup();
+    
+    clickCount = 0;
+    exploded = false;
+    explosionComplete = false;
+  }
+}

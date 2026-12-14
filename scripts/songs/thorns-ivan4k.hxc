@@ -1,0 +1,195 @@
+import funkin.audio.FunkinSound;
+import flixel.FlxG;
+import funkin.graphics.FunkinSprite;
+import flixel.FlxSprite;
+import funkin.play.song.Song;
+import funkin.play.PlayState;
+import funkin.util.Constants;
+import funkin.play.PlayStatePlaylist;
+import flixel.util.FlxTimer;
+import funkin.effects.RetroCameraFade;
+import funkin.save.Save;
+
+class ThornsIvan4kMixSong extends Song
+{
+  var hasPlayedCutscene:Bool;
+
+  public function new()
+  {
+    super('thorns',
+      {
+        variation: 'ivan4k'
+      });
+  }
+
+  public override function onCountdownStart(event:CountdownScriptEvent):Void
+  {
+    super.onCountdownStart(event);
+
+    // Skip the cutscene if we're playtesting in the Chart Editor.
+    if (PlayState.instance.isChartingMode && !hasPlayedCutscene) hasPlayedCutscene = true;
+
+    // Проверяем, что мы в правильном варианте (ivan4k)
+    if (PlayState.instance.currentVariation == 'ivan4k' && !hasPlayedCutscene)
+    {
+      trace('Pausing countdown to play cutscene for ivan4k variation.');
+
+      hasPlayedCutscene = true;
+
+      startCutscene();
+      event.cancel(); // CANCEL THE COUNTDOWN!
+    }
+  }
+
+  function startCutscene()
+  {
+    trace('Starting thorns cutscene for ivan4k variation.');
+
+    PlayState.instance.disableKeys = true;
+    PlayState.instance.isInCutscene = true;
+
+    // Скрываем HUD и показываем катсцену
+    PlayState.instance.camHUD.visible = false;
+    if (PlayState.instance.camCutscene != null)
+      PlayState.instance.camCutscene.visible = true;
+
+    // Зелёный фон
+    var green = new FunkinSprite(-20, -20).makeSolidColor(FlxG.width * 1.5, FlxG.height * 1.5, 0xFFFFFFFF);
+    green.color = 0xFFFF3C6E;
+    green.cameras = [PlayState.instance.camCutscene];
+    green.alpha = 1.0;
+    PlayState.instance.add(green);
+
+    // Спрайт Сенпая
+    var senpaiCrazy = FunkinSprite.createSparrow(0, 0, 'weeb/senpaiCrazy');
+    senpaiCrazy.cameras = [PlayState.instance.camCutscene];
+    senpaiCrazy.animation.addByPrefix('idle', 'Senpai Pre Explosion instance 1', 24, false);
+    senpaiCrazy.setGraphicSize(Std.int(senpaiCrazy.width * Constants.PIXEL_ART_SCALE));
+    senpaiCrazy.antialiasing = false;
+    senpaiCrazy.pixelPerfectRender = true;
+    senpaiCrazy.pixelPerfectPosition = true;
+
+    senpaiCrazy.scrollFactor.set();
+    senpaiCrazy.updateHitbox();
+    senpaiCrazy.screenCenter();
+    senpaiCrazy.x += senpaiCrazy.width / 5;
+    senpaiCrazy.alpha = 0;
+
+    PlayState.instance.add(senpaiCrazy);
+
+    // Постепенное появление Сенпая
+    new FlxTimer().start(0.3, function(timer:FlxTimer) {
+      senpaiCrazy.alpha += 0.15;
+
+      if (senpaiCrazy.alpha < 1)
+      {
+        timer.reset(0.3);
+      }
+      else
+      {
+        senpaiCrazy.alpha = 1;
+        senpaiCrazy.animation.play('idle');
+
+        // Проигрываем звук смерти Сенпая
+        trace('Playing senpai death SFX.');
+        FunkinSound.playOnce(Paths.sound('Senpai_Dies'), 1.0, function() {
+          trace('Senpai death SFX done.');
+          
+          PlayState.instance.remove(green);
+
+          // Затемнение
+          if (PlayState.instance.camCutscene != null)
+            RetroCameraFade.fadeBlack(PlayState.instance.camCutscene, 6, 1.4);
+          RetroCameraFade.fadeBlack(PlayState.instance.camGame, 6, 1.4);
+          
+          new FlxTimer().start(1.6, function(_) {
+            startDialogue();
+          });
+        });
+
+        // Переход к белому через 3.2 секунды
+        new FlxTimer().start(3.2, function(_) {
+          if (PlayState.instance.camCutscene != null)
+            RetroCameraFade.fadeWhite(PlayState.instance.camCutscene, 8, 1.4);
+          new FlxTimer().start(1.4, function(_) {
+            green.color = 0xFFFFFFFF;
+            PlayState.instance.remove(senpaiCrazy);
+            if (PlayState.instance.camCutscene != null)
+            {
+              PlayState.instance.camCutscene.filters = [];
+              RetroCameraFade.fadeToBlack(PlayState.instance.camCutscene, 8, 0.8);
+            }
+          });
+        });
+      }
+    });
+  }
+
+  function startDialogue()
+  {
+    PlayState.instance.disableKeys = false;
+    PlayState.instance.isInCutscene = false;
+
+    var targetDialogue = 'thorns-ivan4k';
+
+    // Dialogue language (Ivan4k Mix option)
+    var langKey:String = "English";
+    try
+    {
+      var raw:Dynamic = Save.instance.modOptions.get("ivan4kMix.dialogueLanguage");
+      if (raw != null) langKey = Std.string(raw);
+    }
+    catch (e:Dynamic)
+    {
+      // ignore
+    }
+
+    if (langKey == "Ivan4k RU")
+    {
+      targetDialogue += "-ru";
+    }
+
+    PlayState.instance.startConversation(targetDialogue); // ivan4k dialogues
+  }
+
+  /**
+   * Don't replay the cutscene between restarts.
+   */
+  public override function onSongRetry(event:ScriptEvent):Void
+  {
+    super.onSongRetry(event);
+    hasPlayedCutscene = true;
+  }
+
+  /**
+   * Replay the cutscene after leaving the song.
+   */
+  public override function onCreate(event:ScriptEvent):Void
+  {
+    super.onCreate(event);
+    hasPlayedCutscene = false;
+  }
+
+  public override function isSongNew(currentDifficulty:String, currentVariation:String):Bool
+  {
+    var variation = currentVariation;
+    if (variation == null || variation == '') variation = 'ivan4k';
+
+    if (variation == 'ivan4k')
+    {
+      var beaten:Bool = Save.instance.hasBeatenSong(this.id, null, this.variation);
+      return !beaten;
+    }
+
+    return false;
+  }
+
+  public override function onDialogueEnd():Void
+  {
+    // Восстанавливаем HUD и запускаем отсчет после диалога
+    PlayState.instance.camHUD.visible = true;
+    if (PlayState.instance.camCutscene != null)
+      PlayState.instance.camCutscene.visible = false;
+    Countdown.performCountdown();
+  }
+}

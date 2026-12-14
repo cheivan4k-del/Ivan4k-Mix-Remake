@@ -1,0 +1,1132 @@
+import funkin.modding.module.Module;
+import funkin.ui.mainmenu.MainMenuState;
+import funkin.ui.UIState;
+import funkin.save.Save;
+import flixel.FlxG;
+import flixel.FlxSprite;
+import flixel.text.FlxText;
+import flixel.util.FlxColor;
+import flixel.util.FlxTimer;
+import flixel.tweens.FlxTween;
+import flixel.tweens.FlxEase;
+import flixel.addons.display.FlxBackdrop;
+import funkin.Paths;
+import openfl.utils.Assets;
+
+class MainMenuGallery extends Module
+{
+  public static inline var MAINMENU_EXTRAS_KEY:String = "ivan4kMix.mainMenuExtras";
+    var galleryIcon:FlxSprite = null;
+    var added:Bool = false;
+
+    var isOpen:Bool = false;
+    var isAnimating:Bool = false;
+
+    var darkBg:FlxSprite = null;
+    var gridOverlay:FlxBackdrop = null;
+    var lowerLoopBottom:FlxBackdrop = null;
+    var lowerLoopTop:FlxBackdrop = null;
+
+    var artSprites:Array<FlxSprite>;
+    var artNames:Array<String>;
+    var artTypes:Array<String>;
+
+    var currentArtIndex:Int = 0;
+    var totalArts:Int = 0;
+
+    var authorLabel:FlxText = null;
+    var counterLabel:FlxText = null;
+    var closeHint:FlxText = null;
+    var typeLabel:FlxText = null;
+
+    var dragStartX:Float = 0;
+    var isDragging:Bool = false;
+    var dragThreshold:Float = 50;
+
+    var iconSize:Int = 64;
+    var margin:Int = 12;
+
+    var wasInMainMenu:Bool = false;
+
+    var animSprite:FlxSprite = null;
+    var isPlayingAnim:Bool = false;
+    var animPaused:Bool = false;
+
+    var menuItemsDisabled:Bool = false;
+
+    // Touch tracking using t.x / t.y (NOT screenX/screenY!)
+    var touchWasUsed:Bool = false;
+    var touchStartX:Float = 0;
+    var touchStartY:Float = 0;
+    var touchActive:Bool = false;
+    var touchSwipeThreshold:Float = 60;
+    var touchTapThreshold:Float = 25;
+
+    // Last known touch position while a touch is held (iOS-safe, FlxG.mouse doesn't mirror touches there)
+    var lastTouchX:Float = 0;
+    var lastTouchY:Float = 0;
+
+    public function new()
+    {
+        super("MainMenuGallery");
+        artSprites = [];
+        artNames = [];
+        artTypes = [];
+    }
+
+    function getHintText():String
+    {
+        if (touchWasUsed)
+            return "SWIPE < > to browse | TAP to pause/play | SWIPE DOWN to close";
+        else
+            return "ESC - close | A/D ARROWS - browse | ENTER - play/pause";
+    }
+
+    override function onStateChangeEnd(event:Dynamic):Void
+    {
+        super.onStateChangeEnd(event);
+        try
+        {
+            if (event != null && Std.isOfType(event.targetState, MainMenuState))
+            {
+                added = false;
+                wasInMainMenu = false;
+                isOpen = false;
+                isAnimating = false;
+                menuItemsDisabled = false;
+                touchActive = false;
+            }
+            else if (event != null && !Std.isOfType(event.targetState, MainMenuState))
+            {
+                stopAnim();
+                cleanupGallery();
+                cleanupIcon();
+            }
+        }
+        catch (e:Dynamic)
+        {
+            trace("onStateChangeEnd error: " + e);
+        }
+    }
+
+  function isMainMenuExtrasEnabled():Bool
+  {
+    if (Save.instance == null || Save.instance.modOptions == null) return true;
+
+    var raw:Dynamic = null;
+    try { raw = Save.instance.modOptions.get(MAINMENU_EXTRAS_KEY); } catch (_:Dynamic) {}
+
+    var s:String = "";
+    try { s = ("" + raw).toLowerCase(); } catch (_:Dynamic) {}
+    if (s == "hidden" || s == "off" || s == "disabled" || s == "false" || s == "0") return false;
+
+    return true;
+  }
+
+    override function onUpdate(event:Dynamic):Void
+    {
+        super.onUpdate(event);
+
+        if (!isMainMenuExtrasEnabled())
+        {
+          if (isOpen) { stopAnim(); cleanupGallery(); }
+          enableMenuInput();
+          cleanupIcon();
+          added = false;
+          wasInMainMenu = false;
+          return;
+        }
+
+
+        var isMainMenu:Bool = Std.isOfType(FlxG.state, MainMenuState);
+
+        if (wasInMainMenu && !isMainMenu)
+        {
+            wasInMainMenu = false;
+            return;
+        }
+
+        if (!isMainMenu) return;
+        wasInMainMenu = true;
+
+        var hasSubState:Bool = false;
+        try { hasSubState = (FlxG.state.subState != null); } catch (_:Dynamic) {}
+        if (hasSubState && !isOpen) return;
+
+        var mainMenu:Dynamic = FlxG.state;
+
+        if (!added && !isOpen)
+        {
+            createIcon(mainMenu);
+        }
+
+        if (galleryIcon == null) return;
+
+        if (!isOpen && !isAnimating)
+        {
+            updateIconPosition();
+            handleIconClick();
+        }
+
+        if (isOpen && !isAnimating)
+        {
+            handleGalleryInput();
+        }
+    }
+
+    function disableMenuInput():Void
+    {
+        if (menuItemsDisabled) return;
+
+        try
+        {
+            var mainMenu:Dynamic = FlxG.state;
+            if (mainMenu == null) return;
+
+            try
+            {
+                if (mainMenu.menuItems != null)
+                {
+                    mainMenu.menuItems.enabled = false;
+                    menuItemsDisabled = true;
+                }
+            }
+            catch (_:Dynamic) {}
+
+            try
+            {
+                if (mainMenu.items != null)
+                {
+                    mainMenu.items.enabled = false;
+                    menuItemsDisabled = true;
+                }
+            }
+            catch (_:Dynamic) {}
+
+            try
+            {
+                mainMenu.selectedSomething = true;
+                menuItemsDisabled = true;
+            }
+            catch (_:Dynamic) {}
+
+            try { mainMenu.accepted = true; menuItemsDisabled = true; } catch (_:Dynamic) {}
+            try { mainMenu.blockInput = true; menuItemsDisabled = true; } catch (_:Dynamic) {}
+
+            if (!menuItemsDisabled)
+            {
+                try { mainMenu.persistentUpdate = false; menuItemsDisabled = true; } catch (_:Dynamic) {}
+            }
+
+            // Блокируем стейт-машину меню, чтобы BACK (Esc / кнопка назад на мобилке)
+            // не уводил в TitleState, пока галерея открыта.
+            try
+            {
+                if (mainMenu.uiStateMachine != null)
+                {
+                    mainMenu.uiStateMachine.transition(UIState.Disabled);
+                    menuItemsDisabled = true;
+                }
+            }
+            catch (_:Dynamic) {}
+        }
+        catch (e:Dynamic)
+        {
+            trace("disableMenuInput error: " + e);
+        }
+    }
+
+    function enableMenuInput():Void
+    {
+        if (!menuItemsDisabled) return;
+
+        try
+        {
+            var mainMenu:Dynamic = FlxG.state;
+            if (mainMenu == null) return;
+
+            try { if (mainMenu.menuItems != null) mainMenu.menuItems.enabled = true; } catch (_:Dynamic) {}
+            try { if (mainMenu.items != null) mainMenu.items.enabled = true; } catch (_:Dynamic) {}
+            try { mainMenu.selectedSomething = false; } catch (_:Dynamic) {}
+            try { mainMenu.accepted = false; } catch (_:Dynamic) {}
+            try { mainMenu.blockInput = false; } catch (_:Dynamic) {}
+            try { mainMenu.persistentUpdate = true; } catch (_:Dynamic) {}
+
+            // Возвращаем стейт-машину меню в Idle, чтобы меню снова реагировало на ввод.
+            try
+            {
+                if (mainMenu.uiStateMachine != null)
+                {
+                    mainMenu.uiStateMachine.transition(UIState.Idle);
+                }
+            }
+            catch (_:Dynamic) {}
+
+            menuItemsDisabled = false;
+        }
+        catch (e:Dynamic)
+        {
+            trace("enableMenuInput error: " + e);
+        }
+    }
+
+    function createIcon(mainMenu:Dynamic):Void
+    {
+        if (galleryIcon != null)
+        {
+            try { galleryIcon.destroy(); } catch (_:Dynamic) {}
+            galleryIcon = null;
+        }
+
+        added = true;
+        galleryIcon = new FlxSprite();
+        galleryIcon.scrollFactor.set(0, 0);
+
+        try
+        {
+            galleryIcon.loadGraphic(Paths.image("gallery/icon"));
+            galleryIcon.setGraphicSize(iconSize, iconSize);
+            galleryIcon.updateHitbox();
+            updateIconPosition();
+            mainMenu.add(galleryIcon);
+        }
+        catch (e:Dynamic)
+        {
+            trace("Icon error: " + e);
+            galleryIcon = null;
+            added = false;
+        }
+    }
+
+    function updateIconPosition():Void
+    {
+        if (galleryIcon == null) return;
+        try
+        {
+            galleryIcon.x = margin;
+            galleryIcon.y = margin;
+        }
+        catch (_:Dynamic) {}
+    }
+
+    // Get touch coordinates using t.x / t.y (the only ones that work on mobile)
+    function getTouchX():Float
+    {
+        try
+        {
+            var list = FlxG.touches.list;
+            if (list != null && list.length > 0 && list[0] != null)
+                return list[0].x;
+        }
+        catch (_:Dynamic) {}
+        return 0;
+    }
+
+    function getTouchY():Float
+    {
+        try
+        {
+            var list = FlxG.touches.list;
+            if (list != null && list.length > 0 && list[0] != null)
+                return list[0].y;
+        }
+        catch (_:Dynamic) {}
+        return 0;
+    }
+
+    function isTouchPressed():Bool
+    {
+        try
+        {
+            var list = FlxG.touches.list;
+            if (list != null && list.length > 0 && list[0] != null)
+                return list[0].pressed;
+        }
+        catch (_:Dynamic) {}
+        return false;
+    }
+
+    function isTouchJustPressed():Bool
+    {
+        try
+        {
+            var list = FlxG.touches.list;
+            if (list != null && list.length > 0 && list[0] != null)
+                return list[0].justPressed;
+        }
+        catch (_:Dynamic) {}
+        return false;
+    }
+
+    function isTouchJustReleased():Bool
+    {
+        try
+        {
+            var list = FlxG.touches.list;
+            if (list != null && list.length > 0 && list[0] != null)
+                return list[0].justReleased;
+        }
+        catch (_:Dynamic) {}
+        return false;
+    }
+
+    function handleIconClick():Void
+    {
+        if (galleryIcon == null) return;
+
+        var handled:Bool = false;
+
+        // Touch input (mobile) - using t.x, t.y
+        if (isTouchJustPressed())
+        {
+            var tx:Float = getTouchX();
+            var ty:Float = getTouchY();
+            if (tx >= galleryIcon.x && tx < galleryIcon.x + galleryIcon.width && ty >= galleryIcon.y && ty < galleryIcon.y + galleryIcon.height)
+            {
+                touchWasUsed = true;
+                openGallery();
+                handled = true;
+            }
+        }
+
+        // Mouse input (desktop)
+        if (!handled)
+        {
+            try
+            {
+                if (FlxG.mouse.justPressed)
+                {
+                    var mp = FlxG.mouse.getWorldPosition();
+                    if (mp != null && galleryIcon.overlapsPoint(mp, true, FlxG.camera))
+                    {
+                        openGallery();
+                    }
+                }
+            }
+            catch (_:Dynamic) {}
+        }
+    }
+
+    function scanArtFiles():Void
+    {
+        artNames = [];
+        artTypes = [];
+
+        try
+        {
+            var allAssets = Assets.list();
+
+            var foundImages:Array<String> = [];
+            var foundAnims:Array<String> = [];
+
+            var i:Int = 0;
+            while (i < allAssets.length)
+            {
+                var path:String = allAssets[i];
+                if (path.indexOf("gallery/ivan4k/art/") >= 0)
+                {
+                    if (path.indexOf(".png") >= 0)
+                    {
+                        var fileName:String = extractFileName(path);
+
+                        var isXmlAnim:Bool = false;
+                        var xmlPath:String = path.substr(0, path.length - 4) + ".xml";
+
+                        var xi:Int = 0;
+                        while (xi < allAssets.length)
+                        {
+                            if (allAssets[xi] == xmlPath)
+                            {
+                                isXmlAnim = true;
+                                break;
+                            }
+                            xi++;
+                        }
+
+                        if (isXmlAnim)
+                        {
+                            var alreadyAdded:Bool = false;
+                            var ai:Int = 0;
+                            while (ai < foundAnims.length)
+                            {
+                                if (foundAnims[ai] == fileName)
+                                {
+                                    alreadyAdded = true;
+                                    break;
+                                }
+                                ai++;
+                            }
+                            if (!alreadyAdded)
+                            {
+                                foundAnims.push(fileName);
+                            }
+                        }
+                        else
+                        {
+                            foundImages.push(fileName);
+                        }
+                    }
+                }
+                i++;
+            }
+
+            var ii:Int = 0;
+            while (ii < foundImages.length)
+            {
+                artNames.push(foundImages[ii]);
+                artTypes.push("image");
+                ii++;
+            }
+
+            var ai:Int = 0;
+            while (ai < foundAnims.length)
+            {
+                artNames.push(foundAnims[ai]);
+                artTypes.push("anim");
+                ai++;
+            }
+
+            totalArts = artNames.length;
+            trace("Total gallery items: " + totalArts);
+        }
+        catch (e:Dynamic)
+        {
+            trace("Scan error: " + e);
+            totalArts = 0;
+        }
+    }
+
+    function extractFileName(path:String):String
+    {
+        var fileName:String = path;
+        var lastSlash:Int = fileName.lastIndexOf("/");
+        if (lastSlash >= 0) fileName = fileName.substr(lastSlash + 1);
+        var dotPos:Int = fileName.lastIndexOf(".");
+        if (dotPos >= 0) fileName = fileName.substr(0, dotPos);
+        return fileName;
+    }
+
+    function getAuthorName(fileName:String):String
+    {
+        if (fileName == null) return "Unknown";
+        var name:String = fileName;
+
+        var fpsPos:Int = name.indexOf("FPS");
+        if (fpsPos >= 0) name = name.substr(0, fpsPos);
+
+        var artPos:Int = name.indexOf("ART");
+        if (artPos >= 0) name = name.substr(0, artPos);
+
+        var animPos:Int = name.indexOf("ANIM");
+        if (animPos >= 0) name = name.substr(0, animPos);
+
+        if (name.length == 0) return "Unknown";
+        return name;
+    }
+
+    function getAnimFPS(fileName:String):Int
+    {
+        if (fileName == null) return 24;
+
+        var fpsPos:Int = fileName.indexOf("FPS");
+        if (fpsPos < 0) return 24;
+
+        var afterFps:String = fileName.substr(fpsPos + 3);
+        if (afterFps.length == 0) return 24;
+
+        var numStr:String = "";
+        var ci:Int = 0;
+        while (ci < afterFps.length)
+        {
+            var ch:String = afterFps.charAt(ci);
+            if (ch == "0" || ch == "1" || ch == "2" || ch == "3" || ch == "4" || ch == "5" || ch == "6" || ch == "7" || ch == "8" || ch == "9")
+            {
+                numStr = numStr + ch;
+            }
+            else
+            {
+                break;
+            }
+            ci++;
+        }
+
+        if (numStr.length == 0) return 24;
+
+        var result:Int = Std.parseInt(numStr);
+        if (result <= 0) return 24;
+        if (result > 120) return 120;
+        return result;
+    }
+
+    function openGallery():Void
+    {
+        if (isOpen || isAnimating) return;
+        isAnimating = true;
+
+        if (galleryIcon != null) galleryIcon.visible = false;
+
+        scanArtFiles();
+
+        if (totalArts == 0)
+        {
+            isAnimating = false;
+            if (galleryIcon != null) galleryIcon.visible = true;
+            return;
+        }
+
+        disableMenuInput();
+
+        currentArtIndex = 0;
+        var mainMenu:Dynamic = FlxG.state;
+
+        darkBg = new FlxSprite(0, 0);
+        darkBg.makeGraphic(FlxG.width, FlxG.height, FlxColor.BLACK);
+        darkBg.scrollFactor.set(0, 0);
+        darkBg.alpha = 0;
+        mainMenu.add(darkBg);
+
+        gridOverlay = new FlxBackdrop(Paths.image("gallery/ivan4k/grid"), 0x11, 0, 0);
+        gridOverlay.velocity.set(30, 45);
+        gridOverlay.alpha = 0;
+        gridOverlay.scrollFactor.set(0, 0);
+        mainMenu.add(gridOverlay);
+
+        lowerLoopBottom = new FlxBackdrop(Paths.image("gallery/ivan4k/lowerLoop"), 0x01, 20);
+        lowerLoopBottom.y = FlxG.height - 120;
+        lowerLoopBottom.velocity.x = -80;
+        lowerLoopBottom.alpha = 0;
+        lowerLoopBottom.scrollFactor.set(0, 0);
+        mainMenu.add(lowerLoopBottom);
+
+        lowerLoopTop = new FlxBackdrop(Paths.image("gallery/ivan4k/lowerLoop"), 0x01, 20);
+        lowerLoopTop.y = 0;
+        lowerLoopTop.velocity.x = 80;
+        lowerLoopTop.flipX = true;
+        lowerLoopTop.alpha = 0;
+        lowerLoopTop.scrollFactor.set(0, 0);
+        mainMenu.add(lowerLoopTop);
+
+        loadArtSprites(mainMenu);
+
+        authorLabel = new FlxText(0, FlxG.height - 160, FlxG.width, "");
+        authorLabel.setFormat(null, 28, FlxColor.WHITE, "center");
+        authorLabel.scrollFactor.set(0, 0);
+        authorLabel.alpha = 0;
+        mainMenu.add(authorLabel);
+
+        typeLabel = new FlxText(0, FlxG.height - 190, FlxG.width, "");
+        typeLabel.setFormat(null, 16, FlxColor.CYAN, "center");
+        typeLabel.scrollFactor.set(0, 0);
+        typeLabel.alpha = 0;
+        mainMenu.add(typeLabel);
+
+        counterLabel = new FlxText(0, 30, FlxG.width, "");
+        counterLabel.setFormat(null, 20, FlxColor.WHITE, "center");
+        counterLabel.scrollFactor.set(0, 0);
+        counterLabel.alpha = 0;
+        mainMenu.add(counterLabel);
+
+        closeHint = new FlxText(0, FlxG.height - 90, FlxG.width, getHintText());
+        closeHint.setFormat(null, 16, FlxColor.fromRGB(180, 180, 180), "center");
+        closeHint.scrollFactor.set(0, 0);
+        closeHint.alpha = 0;
+        mainMenu.add(closeHint);
+
+        updateLabels();
+
+        FlxTween.tween(darkBg, {alpha: 0.85}, 0.4, {ease: FlxEase.quadOut});
+        FlxTween.tween(gridOverlay, {alpha: 0.5}, 0.4, {ease: FlxEase.quadOut});
+        FlxTween.tween(lowerLoopBottom, {alpha: 0.7}, 0.4, {ease: FlxEase.quadOut});
+        FlxTween.tween(lowerLoopTop, {alpha: 0.7}, 0.4, {ease: FlxEase.quadOut});
+        FlxTween.tween(authorLabel, {alpha: 1}, 0.4, {ease: FlxEase.quadOut});
+        FlxTween.tween(typeLabel, {alpha: 1}, 0.4, {ease: FlxEase.quadOut});
+        FlxTween.tween(counterLabel, {alpha: 1}, 0.4, {ease: FlxEase.quadOut});
+        FlxTween.tween(closeHint, {alpha: 1}, 0.4, {ease: FlxEase.quadOut});
+
+        var si:Int = 0;
+        while (si < artSprites.length)
+        {
+            if (artSprites[si] != null)
+            {
+                var targetA:Float = 0.0;
+                if (si == currentArtIndex && artTypes[si] == "image") targetA = 1.0;
+                FlxTween.tween(artSprites[si], {alpha: targetA}, 0.4, {ease: FlxEase.quadOut});
+            }
+            si++;
+        }
+
+        new FlxTimer().start(0.45, function(_)
+        {
+            isOpen = true;
+            isAnimating = false;
+
+            if (currentArtIndex < artTypes.length)
+            {
+                if (artTypes[currentArtIndex] == "anim")
+                {
+                    showAnimItem(artNames[currentArtIndex]);
+                }
+            }
+        });
+    }
+
+    function loadArtSprites(mainMenu:Dynamic):Void
+    {
+        artSprites = [];
+
+        var maxW:Float = FlxG.width * 0.65;
+        var maxH:Float = FlxG.height * 0.55;
+
+        var li:Int = 0;
+        while (li < totalArts)
+        {
+            if (artTypes[li] == "image")
+            {
+                var artPath:String = "gallery/ivan4k/art/" + artNames[li];
+                var spr:FlxSprite = new FlxSprite();
+                spr.scrollFactor.set(0, 0);
+                spr.alpha = 0;
+
+                try
+                {
+                    spr.loadGraphic(Paths.image(artPath));
+                    var imgW:Float = spr.width;
+                    var imgH:Float = spr.height;
+
+                    if (imgW > maxW || imgH > maxH)
+                    {
+                        var scaleW:Float = maxW / imgW;
+                        var scaleH:Float = maxH / imgH;
+                        var finalScale:Float = scaleW;
+                        if (scaleH < scaleW) finalScale = scaleH;
+                        spr.scale.set(finalScale, finalScale);
+                        spr.updateHitbox();
+                    }
+
+                    spr.x = (FlxG.width - spr.width) / 2;
+                    spr.y = (FlxG.height - spr.height) / 2 - 30;
+                    spr.antialiasing = true;
+
+                    mainMenu.add(spr);
+                    artSprites.push(spr);
+                }
+                catch (e:Dynamic)
+                {
+                    trace("Art load error: " + e);
+                    artSprites.push(null);
+                }
+            }
+            else
+            {
+                artSprites.push(null);
+            }
+            li++;
+        }
+    }
+
+    function showAnimItem(animName:String):Void
+    {
+        stopAnim();
+
+        var mainMenu:Dynamic = FlxG.state;
+        if (mainMenu == null) return;
+
+        var maxW:Float = FlxG.width * 0.65;
+        var maxH:Float = FlxG.height * 0.55;
+
+        var fps:Int = getAnimFPS(animName);
+
+        try
+        {
+            var artPath:String = "gallery/ivan4k/art/" + animName;
+            animSprite = new FlxSprite();
+            animSprite.scrollFactor.set(0, 0);
+            animSprite.frames = Paths.getSparrowAtlas(artPath);
+
+            if (animSprite.frames != null)
+            {
+                animSprite.animation.addByPrefix("play", "", fps, true);
+                animSprite.animation.play("play");
+
+                var imgW:Float = animSprite.width;
+                var imgH:Float = animSprite.height;
+
+                if (imgW > maxW || imgH > maxH)
+                {
+                    var scaleW:Float = maxW / imgW;
+                    var scaleH:Float = maxH / imgH;
+                    var finalScale:Float = scaleW;
+                    if (scaleH < scaleW) finalScale = scaleH;
+                    animSprite.scale.set(finalScale, finalScale);
+                    animSprite.updateHitbox();
+                }
+
+                animSprite.x = (FlxG.width - animSprite.width) / 2;
+                animSprite.y = (FlxG.height - animSprite.height) / 2 - 30;
+                animSprite.antialiasing = true;
+
+                mainMenu.add(animSprite);
+                isPlayingAnim = true;
+                animPaused = false;
+
+                trace("Animation playing: " + animName + " at " + fps + " FPS");
+            }
+            else
+            {
+                animSprite = null;
+            }
+        }
+        catch (e:Dynamic)
+        {
+            trace("Anim error: " + e);
+            animSprite = null;
+        }
+    }
+
+    function stopAnim():Void
+    {
+        if (animSprite != null)
+        {
+            var mainMenu:Dynamic = FlxG.state;
+            if (mainMenu != null)
+            {
+                try { mainMenu.remove(animSprite); } catch (_:Dynamic) {}
+            }
+            try { animSprite.destroy(); } catch (_:Dynamic) {}
+            animSprite = null;
+        }
+        isPlayingAnim = false;
+        animPaused = false;
+    }
+
+    function toggleAnimPause():Void
+    {
+        if (animSprite == null) return;
+
+        if (animPaused)
+        {
+            animSprite.animation.resume();
+            animPaused = false;
+        }
+        else
+        {
+            animSprite.animation.pause();
+            animPaused = true;
+        }
+    }
+
+    function updateLabels():Void
+    {
+        if (currentArtIndex >= artNames.length) return;
+
+        if (authorLabel != null)
+        {
+            var author:String = getAuthorName(artNames[currentArtIndex]);
+            var prefix:String = "Art by: ";
+            if (artTypes[currentArtIndex] == "anim") prefix = "Animation by: ";
+            authorLabel.text = prefix + author;
+        }
+
+        if (typeLabel != null)
+        {
+            if (artTypes[currentArtIndex] == "anim")
+                typeLabel.text = "[ANIMATION]";
+            else
+                typeLabel.text = "[IMAGE]";
+        }
+
+        if (counterLabel != null)
+        {
+            counterLabel.text = (currentArtIndex + 1) + " / " + totalArts;
+        }
+    }
+
+    function switchArt(direction:Int):Void
+    {
+        if (isAnimating) return;
+        if (totalArts <= 1) return;
+
+        isAnimating = true;
+        stopAnim();
+
+        var oldIndex:Int = currentArtIndex;
+        currentArtIndex = currentArtIndex + direction;
+
+        if (currentArtIndex < 0) currentArtIndex = totalArts - 1;
+        if (currentArtIndex >= totalArts) currentArtIndex = 0;
+
+        var slideDir:Float = -200;
+        if (direction < 0) slideDir = 200;
+
+        if (artTypes[oldIndex] == "image")
+        {
+            var oldSpr:FlxSprite = null;
+            if (oldIndex < artSprites.length) oldSpr = artSprites[oldIndex];
+            if (oldSpr != null)
+            {
+                var oldTargetX:Float = oldSpr.x + slideDir;
+                FlxTween.tween(oldSpr, {alpha: 0, x: oldTargetX}, 0.25, {ease: FlxEase.quadIn});
+            }
+        }
+
+        if (artTypes[currentArtIndex] == "image")
+        {
+            var newSpr:FlxSprite = null;
+            if (currentArtIndex < artSprites.length) newSpr = artSprites[currentArtIndex];
+            if (newSpr != null)
+            {
+                var centerX:Float = (FlxG.width - newSpr.width) / 2;
+                newSpr.x = centerX - slideDir;
+                newSpr.visible = true;
+                newSpr.alpha = 0;
+                FlxTween.tween(newSpr, {alpha: 1, x: centerX}, 0.25, {ease: FlxEase.quadOut});
+            }
+        }
+
+        updateLabels();
+
+        new FlxTimer().start(0.3, function(_)
+        {
+            if (artTypes[oldIndex] == "image" && oldIndex < artSprites.length && artSprites[oldIndex] != null)
+            {
+                artSprites[oldIndex].visible = false;
+            }
+
+            if (artTypes[currentArtIndex] == "anim")
+            {
+                showAnimItem(artNames[currentArtIndex]);
+            }
+
+            isAnimating = false;
+        });
+    }
+
+    function handleGalleryInput():Void
+    {
+        try { disableMenuInput(); } catch (_:Dynamic) {}
+
+        // --- KEYBOARD (PC or external keyboard) ---
+        try
+        {
+            if (FlxG.keys.justPressed.ESCAPE || FlxG.keys.justPressed.BACKSPACE)
+            {
+                closeGallery();
+                return;
+            }
+
+            if (FlxG.keys.justPressed.RIGHT || FlxG.keys.justPressed.D)
+            {
+                switchArt(1);
+                return;
+            }
+
+            if (FlxG.keys.justPressed.LEFT || FlxG.keys.justPressed.A)
+            {
+                switchArt(-1);
+                return;
+            }
+
+            if (FlxG.keys.justPressed.ENTER)
+            {
+                if (isPlayingAnim) toggleAnimPause();
+            }
+        }
+        catch (_:Dynamic) {}
+
+        // --- TOUCH INPUT using t.x / t.y ---
+        // Strategy: track touch start/end manually each frame
+        // because justPressed/justReleased may not fire reliably,
+        // we use pressed state transitions
+        try
+        {
+            var currentlyPressed:Bool = isTouchPressed();
+
+            if (currentlyPressed && !touchActive)
+            {
+                // Touch just started
+                touchActive = true;
+                touchStartX = getTouchX();
+                touchStartY = getTouchY();
+                lastTouchX = touchStartX;
+                lastTouchY = touchStartY;
+
+                if (!touchWasUsed)
+                {
+                    touchWasUsed = true;
+                    if (closeHint != null) closeHint.text = getHintText();
+                }
+            }
+            else if (!currentlyPressed && touchActive)
+            {
+                // Touch just ended - calculate swipe
+                touchActive = false;
+
+                // Use the last known touch position (not FlxG.mouse, which isn't updated from touches on iOS)
+                var endX:Float = lastTouchX;
+                var endY:Float = lastTouchY;
+
+                var dx:Float = endX - touchStartX;
+                var dy:Float = endY - touchStartY;
+
+                var absDx:Float = dx;
+                if (absDx < 0) absDx = -absDx;
+                var absDy:Float = dy;
+                if (absDy < 0) absDy = -absDy;
+
+                // Horizontal swipe - browse
+                if (absDx > touchSwipeThreshold && absDx > absDy)
+                {
+                    if (dx > 0)
+                        switchArt(-1); // Swipe right = previous
+                    else
+                        switchArt(1); // Swipe left = next
+                    return;
+                }
+                // Vertical swipe down - close
+                else if (dy > touchSwipeThreshold && absDy > absDx)
+                {
+                    closeGallery();
+                    return;
+                }
+                // Tap
+                else if (absDx < touchTapThreshold && absDy < touchTapThreshold)
+                {
+                    if (isPlayingAnim) toggleAnimPause();
+                }
+            }
+            else if (currentlyPressed && touchActive)
+            {
+                // Touch is being held - keep last known coordinates up to date
+                lastTouchX = getTouchX();
+                lastTouchY = getTouchY();
+            }
+        }
+        catch (_:Dynamic) {}
+
+        // --- MOUSE INPUT (PC drag) ---
+        try
+        {
+            if (FlxG.mouse.justPressed)
+            {
+                dragStartX = FlxG.mouse.x;
+                isDragging = true;
+            }
+
+            if (FlxG.mouse.justReleased && isDragging)
+            {
+                isDragging = false;
+                var dragDist:Float = FlxG.mouse.x - dragStartX;
+
+                if (dragDist > dragThreshold)
+                {
+                    switchArt(-1);
+                }
+                else if (dragDist < -dragThreshold)
+                {
+                    switchArt(1);
+                }
+            }
+        }
+        catch (_:Dynamic) {}
+    }
+
+    function closeGallery():Void
+    {
+        if (!isOpen || isAnimating) return;
+        isAnimating = true;
+
+        stopAnim();
+        touchActive = false;
+
+        if (darkBg != null) FlxTween.tween(darkBg, {alpha: 0}, 0.3, {ease: FlxEase.quadIn});
+        if (gridOverlay != null) FlxTween.tween(gridOverlay, {alpha: 0}, 0.3, {ease: FlxEase.quadIn});
+        if (lowerLoopBottom != null) FlxTween.tween(lowerLoopBottom, {alpha: 0}, 0.3, {ease: FlxEase.quadIn});
+        if (lowerLoopTop != null) FlxTween.tween(lowerLoopTop, {alpha: 0}, 0.3, {ease: FlxEase.quadIn});
+        if (authorLabel != null) FlxTween.tween(authorLabel, {alpha: 0}, 0.3, {ease: FlxEase.quadIn});
+        if (typeLabel != null) FlxTween.tween(typeLabel, {alpha: 0}, 0.3, {ease: FlxEase.quadIn});
+        if (counterLabel != null) FlxTween.tween(counterLabel, {alpha: 0}, 0.3, {ease: FlxEase.quadIn});
+        if (closeHint != null) FlxTween.tween(closeHint, {alpha: 0}, 0.3, {ease: FlxEase.quadIn});
+
+        var ci:Int = 0;
+        while (ci < artSprites.length)
+        {
+            if (artSprites[ci] != null)
+            {
+                FlxTween.tween(artSprites[ci], {alpha: 0}, 0.3, {ease: FlxEase.quadIn});
+            }
+            ci++;
+        }
+
+        new FlxTimer().start(0.35, function(_)
+        {
+            cleanupGallery();
+            isOpen = false;
+            isAnimating = false;
+
+            enableMenuInput();
+
+            if (galleryIcon != null)
+                galleryIcon.visible = true;
+            else
+                added = false;
+        });
+    }
+
+    function cleanupGallery():Void
+    {
+        stopAnim();
+
+        var mainMenu:Dynamic = FlxG.state;
+        if (mainMenu == null) return;
+
+        if (darkBg != null)
+        { try { mainMenu.remove(darkBg); darkBg.destroy(); } catch (_:Dynamic) {} darkBg = null; }
+        if (gridOverlay != null)
+        { try { mainMenu.remove(gridOverlay); gridOverlay.destroy(); } catch (_:Dynamic) {} gridOverlay = null; }
+        if (lowerLoopBottom != null)
+        { try { mainMenu.remove(lowerLoopBottom); lowerLoopBottom.destroy(); } catch (_:Dynamic) {} lowerLoopBottom = null; }
+        if (lowerLoopTop != null)
+        { try { mainMenu.remove(lowerLoopTop); lowerLoopTop.destroy(); } catch (_:Dynamic) {} lowerLoopTop = null; }
+        if (authorLabel != null)
+        { try { mainMenu.remove(authorLabel); authorLabel.destroy(); } catch (_:Dynamic) {} authorLabel = null; }
+        if (typeLabel != null)
+        { try { mainMenu.remove(typeLabel); typeLabel.destroy(); } catch (_:Dynamic) {} typeLabel = null; }
+        if (counterLabel != null)
+        { try { mainMenu.remove(counterLabel); counterLabel.destroy(); } catch (_:Dynamic) {} counterLabel = null; }
+        if (closeHint != null)
+        { try { mainMenu.remove(closeHint); closeHint.destroy(); } catch (_:Dynamic) {} closeHint = null; }
+
+        var di:Int = 0;
+        while (di < artSprites.length)
+        {
+            if (artSprites[di] != null)
+            {
+                try { mainMenu.remove(artSprites[di]); artSprites[di].destroy(); } catch (_:Dynamic) {}
+            }
+            di++;
+        }
+        artSprites = [];
+
+        isOpen = false;
+        isDragging = false;
+        touchActive = false;
+    }
+
+    function cleanupIcon():Void
+    {
+        if (galleryIcon != null)
+        {
+            try { galleryIcon.destroy(); } catch (_:Dynamic) {}
+            galleryIcon = null;
+        }
+        added = false;
+    }
+
+    override function onDestroy(event:Dynamic):Void
+    {
+        super.onDestroy(event);
+        stopAnim();
+        cleanupGallery();
+        cleanupIcon();
+    }
+}

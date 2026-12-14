@@ -1,0 +1,76 @@
+import funkin.play.PlayState;
+import funkin.play.character.CharacterType;
+import StringTools;
+
+class SchoolIvan4kMaskProps
+{
+  // ---- Core ----
+  public var maskLibrary:String = 'week6';
+  public var enabledSongIds:Array<String> = ['senpai', 'roses'];
+
+  // ---- Mask atlases ----
+  public var bfDefaultMaskPath:String = 'weeb/ivan4k/masks/ivan4k-pixel';
+  public var bfPixelMaskPath:String = 'weeb/ivan4k/masks/bf-pixel';
+  public var gfDefaultMaskPath:String = 'weeb/ivan4k/masks/darina-speaker-pixel';
+  public var gfPixelMaskPath:String = 'weeb/ivan4k/masks/gf-pixel';
+  public var dadMaskPath:String = 'weeb/ivan4k/masks/senpai';
+
+  // ---- Visuals ----
+  // Rim "transparency" (0..1). Lower = weaker/transparent.
+  public var normalMaskAlpha:Float = 0.63;
+  public var normalMaskColor:Int = 0xFFFFF2A6;
+  public var normalMaskLayerBrightness:Float = 24;
+  public var normalMaskBrightness:Float = -34;
+  public var normalMaskHue:Float = -22;
+  public var normalMaskContrast:Float = 20;
+  public var normalMaskSaturation:Float = 4;
+
+  // If false, characters on Roses use normalMask* values (recommended if Roses whites out characters).
+  public var useRosesCharacterMaskProfile:Bool = false;
+
+  // Roses mask in original look (no tint shift).
+  public var rosesMaskAlpha:Float = 0.41;
+  public var rosesMaskColor:Int = 0xFFFFFFFF;
+  public var rosesMaskLayerBrightness:Float = 0;
+  public var rosesMaskHue:Float = -38;
+  public var rosesMaskSaturation:Float = -8;
+  public var rosesMaskBrightness:Float = -18;
+  public var rosesMaskContrast:Float = 18;
+
+  public function new() {}
+
+  public function isCurrentSongEnabled():Bool
+  {
+    if (PlayState.instance == null || PlayState.instance.currentSong == null || PlayState.instance.currentSong.id == null)
+    {
+      // If song data is not ready yet, do not disable masks preemptively.
+      return true;
+    }
+
+    var songId = PlayState.instance.currentSong.id.toLowerCase();
+    for (token in enabledSongIds)
+    {
+      if (token == null || token == '') continue;
+      if (StringTools.contains(songId, token.toLowerCase())) return true;
+    }
+
+    return false;
+  }
+
+  public function resolveMaskPath(characterId:String, charType:CharacterType):String
+  {
+    var id = characterId == null ? '' : characterId.toLowerCase();
+
+    switch (charType)
+    {
+      case CharacterType.BF:
+        return StringTools.contains(id, 'bf-pixel') ? bfPixelMaskPath : bfDefaultMaskPath;
+      case CharacterType.GF:
+        return StringTools.contains(id, 'gf-pixel') ? gfPixelMaskPath : gfDefaultMaskPath;
+      case CharacterType.DAD:
+        return dadMaskPath;
+      default:
+        return null;
+    }
+  }
+}

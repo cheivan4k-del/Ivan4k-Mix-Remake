@@ -1,0 +1,9 @@
+{
+  "version": "1.0.0",
+  "bgAsset": "freeplay/freeplayBGivan4k",
+  "selectorAsset": "freeplay/freeplaySelector/freeplaySelector_ivan4k",
+  "numbersAsset": "digital_numbers_ivan4k",
+  "capsuleAsset": "freeplay/freeplayCapsule/capsule/freeplayCapsule_ivan4k",
+  "capsuleTextColors": ["#ff6295", "#ff6262"],
+  "startDelay": 1.45
+}

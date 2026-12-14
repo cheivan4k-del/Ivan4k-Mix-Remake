@@ -1,0 +1,165 @@
+﻿{
+  "version": "1.0.0",
+  "backdrop": {
+    "type": "solid",
+    "fadeTime": 2,
+    "color": "#BFB3DFD8"
+  },
+  "music": {
+    "asset": "Lunchbox-ivan4k",
+    "fadeTime": 2,
+    "looped": true
+  },
+  "outro": {
+    "type": "fade",
+    "fadeTime": 1
+  },
+  "dialogue": [
+    {
+      "speaker": "senpai",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Ах, очередная прекрасная дама, не смотря на причудливое одеяние, удостоила меня своим визитом!"
+      ]
+    },
+    {
+      "speaker": "darina-pixel",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Ты говоришь со мной?"
+      ]
+    },
+    {
+      "speaker": "senpai-bwuh",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "БОЖЕ МОЙ!"
+      ]
+    },
+    {
+      "speaker": "senpai-bwuh",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Берегись! Здесь ужасное чудовище прямо возле тебя!"
+      ]
+    },
+    {
+      "speaker": "ivan4k-pixel",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "кт- погоди что?"
+      ]
+    },
+    {
+      "speaker": "senpai",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Позволь мне защитить тебя от этого монструозного бабая."
+      ]
+    },
+    {
+      "speaker": "darina-pixel",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Эй, о моем брате говоришь вообще-то!"
+      ]
+    },
+    {
+      "speaker": "senpai",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Ох..."
+      ]
+    },
+    {
+      "speaker": "senpai",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Тогда, скажи этому недотепе поскорее сбрить всю эту волосню."
+      ]
+    },
+    {
+      "speaker": "senpai",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Я чуть не перепутал его с тибетским мастифом."
+      ]
+    },
+    {
+      "speaker": "ivan4k-pixel",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Но я же кот-"
+      ]
+    },
+    {
+      "speaker": "senpai",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Тишина. Позволь продемонстрировать пример правильного этикета..."
+      ]
+    },
+    {
+      "speaker": "senpai",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "С помощью песни!"
+      ]
+    },
+    {
+      "speaker": "ivan4k-pixel",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "..."
+      ],
+      "speed": 1
+    },
+    {
+      "speaker": "darina-pixel",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "..."
+      ],
+      "speed": 1
+    },
+    {
+      "speaker": "ivan4k-pixel",
+      "speakerAnimation": "talk",
+      "box": "roses-ivan4k-ru",
+      "boxAnimation": "speaking",
+      "text": [
+        "Окей."
+      ]
+    }
+  ]
+}

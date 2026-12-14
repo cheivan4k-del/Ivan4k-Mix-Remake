@@ -1,0 +1,338 @@
+import flixel.FlxG;
+import flixel.util.FlxColor;
+import funkin.modding.module.ScriptedModule;
+
+class InstDisplay extends ScriptedModule
+{
+    var colorTimer:Float = 0;
+
+    // Цвета для переливания DARINA (зеленые оттенки)
+    var darinaColor0R:Int = 224; var darinaColor0G:Int = 240; var darinaColor0B:Int = 105;
+    var darinaColor1R:Int = 206; var darinaColor1G:Int = 240; var darinaColor1B:Int = 105;
+    var darinaColor2R:Int = 173; var darinaColor2G:Int = 240; var darinaColor2B:Int = 105;
+    var darinaColor3R:Int = 139; var darinaColor3G:Int = 240; var darinaColor3B:Int = 105;
+    var darinaColor4R:Int = 105; var darinaColor4G:Int = 240; var darinaColor4B:Int = 173;
+    var darinaColor5R:Int = 173; var darinaColor5G:Int = 240; var darinaColor5B:Int = 105;
+    var darinaColor6R:Int = 206; var darinaColor6G:Int = 240; var darinaColor6B:Int = 105;
+
+    // Цвета для переливания Ivan4k (розовые оттенки)
+    var ivanColor0R:Int = 245; var ivanColor0G:Int = 39; var ivanColor0B:Int = 101;
+    var ivanColor1R:Int = 235; var ivanColor1G:Int = 75; var ivanColor1B:Int = 124;
+    var ivanColor2R:Int = 219; var ivanColor2G:Int = 72; var ivanColor2B:Int = 160;
+    var ivanColor3R:Int = 235; var ivanColor3G:Int = 75; var ivanColor3B:Int = 124;
+
+    public function new()
+    {
+        super('InstDisplay');
+    }
+
+    override function onUpdate(event):Void
+    {
+        super.onUpdate(event);
+
+        var dt:Float = 0.016;
+        try { dt = FlxG.elapsed; } catch (e:Dynamic) {}
+        if (dt <= 0) dt = 0.016;
+
+        colorTimer = colorTimer + dt;
+
+        var fp:Dynamic = null;
+        try { fp = FlxG.state.subState; } catch (e:Dynamic) {}
+        if (fp == null) return;
+
+        try {
+            var members:Dynamic = fp.members;
+            if (members == null) return;
+
+            var i:Int = 0;
+            while (i < members.length)
+            {
+                var m:Dynamic = members[i];
+                if (m != null)
+                {
+                    // Проверяем currentInstrumental напрямую
+                    try {
+                        var inst:Dynamic = m.currentInstrumental;
+                        if (inst != null)
+                        {
+                            var txt:String = inst.text;
+                            if (txt != null && txt != "")
+                            {
+                                var fixed:String = fixText(txt);
+                                if (fixed != txt) inst.text = fixed;
+                                applyColor(inst);
+                            }
+                            return;
+                        }
+                    } catch (e:Dynamic) {}
+
+                    // Проверяем members внутри
+                    try {
+                        var inner:Dynamic = m.members;
+                        if (inner != null)
+                        {
+                            var j:Int = 0;
+                            while (j < inner.length)
+                            {
+                                if (inner[j] != null)
+                                {
+                                    try {
+                                        var inst2:Dynamic = inner[j].currentInstrumental;
+                                        if (inst2 != null)
+                                        {
+                                            var txt2:String = inst2.text;
+                                            if (txt2 != null && txt2 != "")
+                                            {
+                                                var fixed2:String = fixText(txt2);
+                                                if (fixed2 != txt2) inst2.text = fixed2;
+                                                applyColor(inst2);
+                                            }
+                                            return;
+                                        }
+                                    } catch (e:Dynamic) {}
+
+                                    // Ищем FlxText с нужным текстом
+                                    try {
+                                        var txt3:String = inner[j].text;
+                                        if (txt3 != null && txt3 != "")
+                                        {
+                                            var low:String = txt3.toLowerCase();
+                                            if (low.indexOf("-") != -1 &&
+                                                (low.indexOf("darina") != -1 || low.indexOf("ivan4k") != -1 ||
+                                                 low.indexOf("default") != -1 || low.indexOf("pico") != -1 ||
+                                                 low.indexOf("bf") != -1 || low.indexOf("erect") != -1 ||
+                                                 low.indexOf("alt") != -1))
+                                            {
+                                                var fixed3:String = fixText(txt3);
+                                                if (fixed3 != txt3) inner[j].text = fixed3;
+                                                applyColor(inner[j]);
+                                                return;
+                                            }
+                                        }
+                                    } catch (e:Dynamic) {}
+                                }
+                                j++;
+                            }
+                        }
+                    } catch (e:Dynamic) {}
+                }
+                i++;
+            }
+        } catch (e:Dynamic) {}
+    }
+
+    function applyColor(textObj:Dynamic):Void
+    {
+        if (textObj == null) return;
+
+        var txt:String = "";
+        try { txt = textObj.text; } catch (e:Dynamic) { return; }
+        if (txt == null) return;
+
+        var lower:String = txt.toLowerCase();
+
+        // Проверяем на Darina
+        if (lower == "darina" || lower == "erect-darina" || lower.indexOf("darina") != -1)
+        {
+            var col:FlxColor = getDarinaColor();
+            try { textObj.color = col; } catch (e:Dynamic) {}
+        }
+        // Проверяем на Ivan4k
+        else if (lower == "ivan4k" || lower == "erect-ivan4k" || lower.indexOf("ivan4k") != -1)
+        {
+            var col:FlxColor = getIvan4kColor();
+            try { textObj.color = col; } catch (e:Dynamic) {}
+        }
+        else
+        {
+            // Обычный белый цвет для остальных
+            try { textObj.color = FlxColor.WHITE; } catch (e:Dynamic) {}
+        }
+    }
+
+    function getDarinaColor():FlxColor
+    {
+        var speed:Float = 2.0;
+        var t:Float = colorTimer * speed;
+        var cycle:Float = t % 7.0;
+
+        var r:Int = 0, g:Int = 0, b:Int = 0;
+
+        if (cycle < 1.0)
+        {
+            var f:Float = cycle;
+            r = lerp(darinaColor0R, darinaColor1R, f);
+            g = lerp(darinaColor0G, darinaColor1G, f);
+            b = lerp(darinaColor0B, darinaColor1B, f);
+        }
+        else if (cycle < 2.0)
+        {
+            var f:Float = cycle - 1.0;
+            r = lerp(darinaColor1R, darinaColor2R, f);
+            g = lerp(darinaColor1G, darinaColor2G, f);
+            b = lerp(darinaColor1B, darinaColor2B, f);
+        }
+        else if (cycle < 3.0)
+        {
+            var f:Float = cycle - 2.0;
+            r = lerp(darinaColor2R, darinaColor3R, f);
+            g = lerp(darinaColor2G, darinaColor3G, f);
+            b = lerp(darinaColor2B, darinaColor3B, f);
+        }
+        else if (cycle < 4.0)
+        {
+            var f:Float = cycle - 3.0;
+            r = lerp(darinaColor3R, darinaColor4R, f);
+            g = lerp(darinaColor3G, darinaColor4G, f);
+            b = lerp(darinaColor3B, darinaColor4B, f);
+        }
+        else if (cycle < 5.0)
+        {
+            var f:Float = cycle - 4.0;
+            r = lerp(darinaColor4R, darinaColor5R, f);
+            g = lerp(darinaColor4G, darinaColor5G, f);
+            b = lerp(darinaColor4B, darinaColor5B, f);
+        }
+        else if (cycle < 6.0)
+        {
+            var f:Float = cycle - 5.0;
+            r = lerp(darinaColor5R, darinaColor6R, f);
+            g = lerp(darinaColor5G, darinaColor6G, f);
+            b = lerp(darinaColor5B, darinaColor6B, f);
+        }
+        else
+        {
+            var f:Float = cycle - 6.0;
+            r = lerp(darinaColor6R, darinaColor0R, f);
+            g = lerp(darinaColor6G, darinaColor0G, f);
+            b = lerp(darinaColor6B, darinaColor0B, f);
+        }
+
+        return clampColor(r, g, b);
+    }
+
+    function getIvan4kColor():FlxColor
+    {
+        var speed:Float = 2.0;
+        var t:Float = colorTimer * speed;
+        var cycle:Float = t % 4.0;
+
+        var r:Int = 0, g:Int = 0, b:Int = 0;
+
+        if (cycle < 1.0)
+        {
+            var f:Float = cycle;
+            r = lerp(ivanColor0R, ivanColor1R, f);
+            g = lerp(ivanColor0G, ivanColor1G, f);
+            b = lerp(ivanColor0B, ivanColor1B, f);
+        }
+        else if (cycle < 2.0)
+        {
+            var f:Float = cycle - 1.0;
+            r = lerp(ivanColor1R, ivanColor2R, f);
+            g = lerp(ivanColor1G, ivanColor2G, f);
+            b = lerp(ivanColor1B, ivanColor2B, f);
+        }
+        else if (cycle < 3.0)
+        {
+            var f:Float = cycle - 2.0;
+            r = lerp(ivanColor2R, ivanColor3R, f);
+            g = lerp(ivanColor2G, ivanColor3G, f);
+            b = lerp(ivanColor2B, ivanColor3B, f);
+        }
+        else
+        {
+            var f:Float = cycle - 3.0;
+            r = lerp(ivanColor3R, ivanColor0R, f);
+            g = lerp(ivanColor3G, ivanColor0G, f);
+            b = lerp(ivanColor3B, ivanColor0B, f);
+        }
+
+        return clampColor(r, g, b);
+    }
+
+    function clampColor(r:Int, g:Int, b:Int):FlxColor
+    {
+        if (r < 0) r = 0; if (r > 255) r = 255;
+        if (g < 0) g = 0; if (g > 255) g = 255;
+        if (b < 0) b = 0; if (b > 255) b = 255;
+        return FlxColor.fromRGB(r, g, b);
+    }
+
+    function lerp(a:Int, b:Int, t:Float):Int
+    {
+        return Std.int(a + (b - a) * t);
+    }
+
+    function fixText(text:String):String
+    {
+        if (text == null || text == "") return text;
+
+        var lower:String = text.toLowerCase();
+
+        // === DARINA варианты ===
+        if (lower == "erectdarina" || lower == "erect-darina") return "Erect-Darina";
+        if (lower == "erect-default") return "Erect-Default";
+        if (lower == "erect-pico") return "Erect-Pico";
+        if (lower == "erect-bf") return "Erect-BF";
+        if (lower == "erect-alt") return "Erect-Alt";
+
+        if (lower == "default-darina") return "Default-Darina";
+        if (lower == "default-pico") return "Default-Pico";
+        if (lower == "default-bf") return "Default-BF";
+        if (lower == "default-alt") return "Default-Alt";
+        if (lower == "default" || lower == "defult") return "Default";
+
+        if (lower == "darina-default") return "Darina-Default";
+        if (lower == "darina-pico") return "Darina-Pico";
+        if (lower == "darina-bf") return "Darina-BF";
+        if (lower == "darina-alt") return "Darina-Alt";
+        if (lower == "darina") return "Darina";
+
+        if (lower == "pico-default") return "Pico-Default";
+        if (lower == "pico-darina") return "Pico-Darina";
+        if (lower == "pico-bf") return "Pico-BF";
+        if (lower == "pico-alt") return "Pico-Alt";
+        if (lower == "pico") return "Pico";
+
+        if (lower == "bf-default") return "BF-Default";
+        if (lower == "bf-darina") return "BF-Darina";
+        if (lower == "bf-pico") return "BF-Pico";
+        if (lower == "bf-alt") return "BF-Alt";
+        if (lower == "bf") return "BF";
+
+        if (lower == "alt") return "Alt";
+
+        // === IVAN4K варианты ===
+        if (lower == "erectivan4k" || lower == "erect-ivan4k") return "Erect-Ivan4k";
+        if (lower == "default-ivan4k") return "Default";
+        if (lower == "ivan4k-default") return "Ivan4k";
+        if (lower == "ivan4k-pico") return "Ivan4k";
+        if (lower == "ivan4k-bf") return "Ivan4k";
+        if (lower == "ivan4k-alt") return "Ivan4k";
+        if (lower == "pico-ivan4k") return "Pico";
+        if (lower == "bf-ivan4k") return "Bf";
+        if (lower == "ivan4k") return "Ivan4k";
+
+        // Общий случай с дефисом
+        var dashIdx:Int = lower.indexOf("-");
+        if (dashIdx > 0)
+        {
+            var first:String = lower.substr(0, dashIdx);
+            var second:String = lower.substr(dashIdx + 1);
+
+            if (second == "alt" || second == "default" || second == "darina" || second == "pico" || second == "bf" || second == "ivan4k")
+            {
+                if (first.length > 0)
+                {
+                    var firstCapitalized:String = first.charAt(0).toUpperCase() + first.substr(1);
+                    var secondCapitalized:String = second.charAt(0).toUpperCase() + second.substr(1);
+                    if (secondCapitalized == "Bf") secondCapitalized = "BF";
+                    return firstCapitalized + "-" + secondCapitalized;
+                }
+            }
+        }
+
+        return text;
+    }
+}

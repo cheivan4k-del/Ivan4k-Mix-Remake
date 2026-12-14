@@ -1,0 +1,88 @@
+{
+  "version": "1.0.0",
+  "name": "Ivan4k (Pixel)",
+  "renderType": "multisparrow",
+  "singTime": 8.0,
+  "assetPath": "characters/ivan4k/pixel/assets",
+  "scale": 5,
+  "flipX": true,
+  "isPixel": true,
+  "offsets": [-11, -35],
+  "cameraOffsets": [0, 100],
+  "healthIcon": {
+    "isPixel": true,
+    "scale": 1,
+    "id": "ivan4k-pixel",
+    "flipX": false
+  },
+  "animations": [
+    {
+      "name": "idle",
+      "prefix": "idle",
+      "offsets": [2, -65]
+    },
+    {
+      "name": "singLEFT",
+      "prefix": "left",
+      "offsets": [2, -65]
+    },
+    {
+      "name": "singDOWN",
+      "prefix": "down",
+      "offsets": [2, -65]
+    },
+    {
+      "name": "singUP",
+      "prefix": "up",
+      "offsets": [2, -65]
+    },
+    {
+      "name": "singRIGHT",
+      "prefix": "right",
+      "offsets": [2, -65]
+    },
+    {
+      "name": "singLEFTmiss",
+      "prefix": "MissLeft",
+      "offsets": [2, -65]
+    },
+    {
+      "name": "singDOWNmiss",
+      "prefix": "MissDown",
+      "offsets": [2, -65]
+    },
+    {
+      "name": "singUPmiss",
+      "prefix": "MissUp",
+      "offsets": [2, -65]
+    },
+    {
+      "name": "singRIGHTmiss",
+      "prefix": "MissRight",
+      "offsets": [2, -65]
+    },
+    {
+      "assetPath": "characters/ivan4k/pixel/death",
+      "frameRate": 8,
+      "offsets": [2, -65],
+      "name": "firstDeath",
+      "prefix": "fristDeath",
+      "atlasSettings": {
+        "uniqueInCache": true
+      }
+    },
+    {
+      "assetPath": "characters/ivan4k/pixel/death",
+      "offsets": [2, -65],
+      "name": "deathLoop",
+      "prefix": "deathloop",
+      "looped": true
+    },
+    {
+      "assetPath": "characters/ivan4k/pixel/death",
+      "offsets": [2, -65],
+      "name": "deathConfirm",
+      "prefix": "deathConfrim"
+    }
+  ]
+}

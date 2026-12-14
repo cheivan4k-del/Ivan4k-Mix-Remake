@@ -1,0 +1,445 @@
+import flixel.FlxG;
+import flixel.FlxSprite;
+import flixel.math.FlxMath;
+import flixel.tweens.FlxTween;
+import funkin.audio.FunkinSound;
+import funkin.Conductor;
+import funkin.graphics.shaders.AdjustColorShader;
+import funkin.graphics.shaders.RuntimeRainShader;
+import funkin.play.PlayState;
+import funkin.play.character.CharacterType;
+import funkin.play.song.Song;
+import funkin.save.Save;
+import openfl.filters.ShaderFilter;
+
+class GunsIvan4kSong extends Song
+{
+  var rainShader:RuntimeRainShader;
+  var rainFilter:ShaderFilter;
+  
+  // ОЧЕНЬ плавное начало - дождь начинается с микроскопических значений
+  var rainIntensityStart:Float = 0.0;
+  var rainIntensityEnd:Float = 0.07;
+  
+  // Задержка 12 секунд (вообще без дождя)
+  var rainDelay:Float = 12.0;
+  // Очень долгое нарастание - остальное время песни
+  var rainRampUpDuration:Float = 108.0;
+  
+  var rainApplied:Bool = false;
+  var isDead:Bool = false;
+  var currentIntensity:Float = 0.0;
+  
+  // Молния в конце
+  var lightningSprite:FlxSprite;
+  var lightningTriggered:Bool = false;
+  var lightningTime:Float = 134.36;
+  var lightningSoundPlayed:Bool = false;
+  
+  // Шейдеры для цветокоррекции (на 70% от оригинальных значений - едва заметно)
+  var colorShaderBf:AdjustColorShader;
+  var colorShaderGf:AdjustColorShader;
+  var colorShaderDad:AdjustColorShader;
+  var bgColorShader:AdjustColorShader;
+  var shadersApplied:Bool = false;
+
+  public function new()
+  {
+    super('guns', { variation: 'ivan4k' });
+  }
+
+  function shouldEnableEffects():Bool
+  {
+    return PlayState.instance != null
+      && PlayState.instance.currentVariation == 'ivan4k'
+      && PlayState.instance.currentSong != null
+      && PlayState.instance.currentSong.id == 'guns'
+      && !isDead;
+  }
+  
+  // Создание шейдеров (значения из PhillyTrainErectPicoStage, уменьшенные на 70%)
+  // Умножаем на 0.3 (30% от оригинальной силы)
+  function setupShaders():Void
+  {
+    if (colorShaderBf != null) return;
+    
+    // Оригинальные значения:
+    // colorShaderBf: hue=-21, saturation=-47, contrast=34, brightness=-24
+    // Умножаем на 0.3 (30% от оригинала = на 70% слабее)
+    // -21 * 0.3 = -6.3 ≈ -6
+    // -47 * 0.3 = -14.1 ≈ -14
+    // 34 * 0.3 = 10.2 ≈ 10
+    // -24 * 0.3 = -7.2 ≈ -7
+    
+    colorShaderBf = new AdjustColorShader();
+    colorShaderBf.hue = -6;
+    colorShaderBf.saturation = -14;
+    colorShaderBf.contrast = 10;
+    colorShaderBf.brightness = -7;
+    
+    // colorShaderGf: hue=-27, saturation=-22, contrast=38, brightness=-16
+    // -27 * 0.3 = -8.1 ≈ -8
+    // -22 * 0.3 = -6.6 ≈ -7
+    // 38 * 0.3 = 11.4 ≈ 11
+    // -16 * 0.3 = -4.8 ≈ -5
+    
+    colorShaderGf = new AdjustColorShader();
+    colorShaderGf.hue = -8;
+    colorShaderGf.saturation = -7;
+    colorShaderGf.contrast = 11;
+    colorShaderGf.brightness = -5;
+    
+    // colorShaderDad: как у BF
+    
+    colorShaderDad = new AdjustColorShader();
+    colorShaderDad.hue = -6;
+    colorShaderDad.saturation = -14;
+    colorShaderDad.contrast = 10;
+    colorShaderDad.brightness = -7;
+    
+    // Для фона (skyGrade: brightness=-42, hue=-30, contrast=36, saturation=-18)
+    // -42 * 0.3 = -12.6 ≈ -13
+    // -30 * 0.3 = -9 ≈ -9
+    // 36 * 0.3 = 10.8 ≈ 11
+    // -18 * 0.3 = -5.4 ≈ -5
+    
+    bgColorShader = new AdjustColorShader();
+    bgColorShader.brightness = -13;
+    bgColorShader.hue = -9;
+    bgColorShader.contrast = 11;
+    bgColorShader.saturation = -5;
+  }
+  
+  // Применение шейдеров ко всем объектам (фон + персонажи)
+  function applyShaders():Void
+  {
+    if (shadersApplied) return;
+    if (PlayState.instance == null || PlayState.instance.currentStage == null) return;
+    
+    setupShaders();
+    
+    // 1. Фоновые объекты
+    var bgNames = ["sky", "ruins", "trench", "mist"];
+    for (name in bgNames) {
+      try {
+        var prop = PlayState.instance.currentStage.getNamedProp(name);
+        if (prop != null && bgColorShader != null) {
+          prop.shader = bgColorShader;
+        }
+      } catch (e:Dynamic) {}
+    }
+    
+    // 2. Персонажи (BF, GF, Dad)
+    var bf = PlayState.instance.currentStage.getBoyfriend();
+    if (bf != null && colorShaderBf != null) bf.shader = colorShaderBf;
+    
+    var dad = PlayState.instance.currentStage.getDad();
+    if (dad != null && colorShaderDad != null) dad.shader = colorShaderDad;
+    
+    var gf = PlayState.instance.currentStage.getGirlfriend();
+    if (gf != null && colorShaderGf != null) gf.shader = colorShaderGf;
+    
+    // 3. Также применяем ко всем анимированным объектам на сцене
+    try {
+      var stage = PlayState.instance.currentStage;
+      for (member in stage.members) {
+        if (member != null && member.shader == null) {
+          // Применяем ко всем, кроме специальных объектов
+          if (member.name != null) {
+            var nameLower = member.name.toLowerCase();
+            // Не трогаем танкменов и спикера
+            if (!nameLower.contains("tankman") && !nameLower.contains("speaker")) {
+              member.shader = bgColorShader;
+            }
+          } else {
+            // Если нет имени - применяем шейдер фона
+            member.shader = bgColorShader;
+          }
+        }
+      }
+    } catch (e:Dynamic) {}
+    
+    shadersApplied = true;
+    trace('Shaders applied (70% weaker - very subtle effect)');
+  }
+
+  function onCreate(event:ScriptEvent):Void
+  {
+    super.onCreate(event);
+    isDead = false;
+    lightningTriggered = false;
+    lightningSoundPlayed = false;
+    currentIntensity = 0.0;
+    shadersApplied = false;
+    
+    applyRain();
+    setupLightningSprite();
+    applyShaders();
+  }
+
+  public override function onSongStart(event:ScriptEvent):Void
+  {
+    super.onSongStart(event);
+    isDead = false;
+    lightningTriggered = false;
+    lightningSoundPlayed = false;
+    currentIntensity = 0.0;
+    shadersApplied = false;
+    
+    applyRain();
+    setupLightningSprite();
+    applyShaders();
+  }
+
+  public override function onUpdate(event:UpdateScriptEvent):Void
+  {
+    super.onUpdate(event);
+
+    if (!shouldEnableEffects()) return;
+    
+    updateRain(event.elapsed);
+    updateLightning();
+    
+    // Проверяем новые объекты и применяем шейдер (очень лёгкий)
+    if (PlayState.instance != null && PlayState.instance.currentStage != null && colorShaderDad != null) {
+      try {
+        var stage = PlayState.instance.currentStage;
+        for (member in stage.members) {
+          if (member != null && member.shader == null) {
+            if (member.name != null) {
+              var nameLower = member.name.toLowerCase();
+              if (!nameLower.contains("tankman") && !nameLower.contains("speaker")) {
+                member.shader = bgColorShader;
+              }
+            } else if (member != lightningSprite) {
+              member.shader = bgColorShader;
+            }
+          }
+        }
+      } catch (e:Dynamic) {}
+    }
+  }
+
+  function updateRain(elapsed:Float):Void
+  {
+    if (rainShader == null) return;
+    if (FlxG.sound.music == null) return;
+
+    var songPositionSec:Float = Conductor.instance.songPosition / 1000;
+    
+    var targetIntensity:Float = 0.0;
+    
+    if (songPositionSec > rainDelay) {
+      var progress:Float = (songPositionSec - rainDelay) / rainRampUpDuration;
+      if (progress > 1.0) progress = 1.0;
+      var easedProgress:Float = Math.pow(progress, 4.0);
+      targetIntensity = rainIntensityEnd * easedProgress;
+    }
+    
+    var smoothSpeed:Float = 0.01;
+    currentIntensity = currentIntensity + (targetIntensity - currentIntensity) * smoothSpeed;
+    if (currentIntensity < 0.00001) currentIntensity = 0.00001;
+    
+    var finalIntensity:Float = currentIntensity;
+    if (currentIntensity > 0.002) {
+      var variation:Float = 0.92 + (Math.random() * 0.16);
+      finalIntensity = currentIntensity * variation;
+    }
+    
+    rainShader.intensity = finalIntensity;
+    rainShader.updateViewInfo(FlxG.width, FlxG.height, FlxG.camera);
+    rainShader.update(elapsed);
+  }
+
+  function updateLightning():Void
+  {
+    if (lightningSprite == null) return;
+    if (lightningTriggered) return;
+    if (FlxG.sound.music == null) return;
+    
+    var songPositionSec:Float = Conductor.instance.songPosition / 1000;
+    
+    if (songPositionSec >= lightningTime)
+    {
+      lightningTriggered = true;
+      triggerLightning();
+    }
+  }
+
+  function triggerLightning():Void
+  {
+    if (lightningSprite == null) return;
+    
+    lightningSprite.visible = true;
+    lightningSprite.alpha = 0.9;
+    lightningSprite.x = FlxG.random.int(-200, 300);
+    lightningSprite.y = -300;
+    lightningSprite.animation.play('strike', true);
+    
+    FlxTween.cancelTweensOf(lightningSprite);
+    FlxTween.tween(lightningSprite, {alpha: 0.0}, 0.4, {
+      onComplete: function(_)
+      {
+        if (lightningSprite != null) lightningSprite.visible = false;
+      }
+    });
+    
+    if (!lightningSoundPlayed)
+    {
+      lightningSoundPlayed = true;
+      var lightningSoundId = 'Lightning' + FlxG.random.int(1, 3);
+      FunkinSound.playOnce(Paths.sound(lightningSoundId, 'week7'), 0.85);
+    }
+    
+    FlxG.camera.flash(0xCCDDEBFF, 0.1);
+  }
+
+  function setupLightningSprite():Void
+  {
+    if (!shouldEnableEffects()) return;
+    if (lightningSprite != null) return;
+    if (PlayState.instance == null || PlayState.instance.currentStage == null) return;
+    
+    try {
+      var s = new FlxSprite();
+      s.frames = Paths.getSparrowAtlas('ivan4k/lightning', 'week7');
+      s.animation.addByPrefix('strike', 'lightning', 24, false);
+      s.antialiasing = false;
+      s.visible = false;
+      s.alpha = 0;
+      s.zIndex = 19;
+      
+      PlayState.instance.currentStage.add(s);
+      PlayState.instance.currentStage.refresh();
+      
+      lightningSprite = s;
+    } catch (e:Dynamic) {
+      trace('Lightning texture not found, skipping');
+    }
+  }
+
+  function applyRain():Void
+  {
+    if (!shouldEnableEffects()) return;
+    if (rainApplied) return;
+    
+    rainShader = new RuntimeRainShader();
+    rainShader.scale = FlxG.height / 200;
+    rainShader.intensity = 0.00001;
+    currentIntensity = 0.00001;
+    
+    rainFilter = new ShaderFilter(rainShader);
+    
+    var filters = FlxG.camera.filters;
+    if (filters == null) filters = [];
+    
+    var alreadyHas:Bool = false;
+    for (f in filters) {
+      if (f == rainFilter) {
+        alreadyHas = true;
+        break;
+      }
+    }
+    
+    if (!alreadyHas) {
+      filters.push(rainFilter);
+      FlxG.camera.filters = filters;
+    }
+    
+    rainApplied = true;
+  }
+
+  function clearRain():Void
+  {
+    if (!rainApplied) return;
+    
+    var filters = FlxG.camera.filters;
+    if (filters != null && rainFilter != null)
+    {
+      var newFilters = [];
+      for (f in filters)
+      {
+        if (f != rainFilter) newFilters.push(f);
+      }
+      FlxG.camera.filters = newFilters;
+    }
+    
+    rainFilter = null;
+    rainShader = null;
+    rainApplied = false;
+    currentIntensity = 0.0;
+  }
+
+  function clearLightning():Void
+  {
+    var spr = lightningSprite;
+    if (spr == null) return;
+    
+    lightningSprite = null;
+    spr.visible = false;
+    spr.alpha = 0;
+    
+    try {
+      if (PlayState.instance != null && PlayState.instance.currentStage != null)
+      {
+        PlayState.instance.currentStage.remove(spr, true);
+        if (PlayState.instance.currentStage != null) PlayState.instance.currentStage.refresh();
+      }
+    } catch (e:Dynamic) {}
+  }
+
+  public override function onSongRetry(event:ScriptEvent):Void
+  {
+    isDead = false;
+    lightningTriggered = false;
+    lightningSoundPlayed = false;
+    currentIntensity = 0.0;
+    shadersApplied = false;
+    clearRain();
+    clearLightning();
+    super.onSongRetry(event);
+  }
+
+  public override function onGameOver(event:ScriptEvent):Void
+  {
+    isDead = true;
+    clearRain();
+    clearLightning();
+    super.onGameOver(event);
+  }
+
+  public override function onSongEnd(event:ScriptEvent):Void
+  {
+    isDead = false;
+    clearRain();
+    clearLightning();
+    shadersApplied = false;
+    super.onSongEnd(event);
+  }
+  
+  public override function onResume(event:ScriptEvent):Void
+  {
+    super.onResume(event);
+    if (!rainApplied && shouldEnableEffects() && !isDead) {
+      applyRain();
+      applyShaders();
+    }
+  }
+
+  function onDestroy(event:ScriptEvent):Void
+  {
+    clearRain();
+    clearLightning();
+    super.onDestroy(event);
+  }
+
+  public override function isSongNew(currentDifficulty:String, currentVariation:String):Bool
+  {
+    if (currentVariation == 'ivan4k')
+    {
+      var beaten:Bool = Save.instance.hasBeatenSong(this.id, null, this.variation);
+      return !beaten;
+    }
+    return false;
+  }
+}

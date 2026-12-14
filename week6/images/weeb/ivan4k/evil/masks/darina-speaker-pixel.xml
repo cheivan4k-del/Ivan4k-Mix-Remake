@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+Created with Funkin Packer v0.1.3 https://neeeoo.github.io/funkin-packer/
+-->
+<TextureAtlas imagePath="test.png" width="171" height="275">
+	<SubTexture name="idle1" x="113" y="1" width="56" height="87" frameX="-35" frameY="-22" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle10" x="1" y="94" width="52" height="88" frameX="-37" frameY="-21" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle11" x="57" y="185" width="52" height="87" frameX="-37" frameY="-22" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle12" x="57" y="185" width="52" height="87" frameX="-37" frameY="-22" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle13" x="116" y="92" width="54" height="86" frameX="-36" frameY="-23" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle14" x="116" y="92" width="54" height="86" frameX="-36" frameY="-23" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle15" x="113" y="185" width="52" height="87" frameX="-37" frameY="-22" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle16" x="113" y="185" width="52" height="87" frameX="-37" frameY="-22" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle17" x="113" y="185" width="52" height="87" frameX="-37" frameY="-22" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle18" x="1" y="186" width="52" height="88" frameX="-37" frameY="-21" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle19" x="1" y="186" width="52" height="88" frameX="-37" frameY="-21" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle2" x="113" y="1" width="56" height="87" frameX="-35" frameY="-22" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle20" x="1" y="186" width="52" height="88" frameX="-37" frameY="-21" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle21" x="57" y="1" width="52" height="88" frameX="-37" frameY="-21" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle22" x="57" y="1" width="52" height="88" frameX="-37" frameY="-21" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle23" x="57" y="1" width="52" height="88" frameX="-37" frameY="-21" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle24" x="57" y="1" width="52" height="88" frameX="-37" frameY="-21" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle25" x="57" y="1" width="52" height="88" frameX="-37" frameY="-21" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle26" x="57" y="1" width="52" height="88" frameX="-37" frameY="-21" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle27" x="57" y="1" width="52" height="88" frameX="-37" frameY="-21" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle28" x="57" y="1" width="52" height="88" frameX="-37" frameY="-21" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle29" x="57" y="1" width="52" height="88" frameX="-37" frameY="-21" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle3" x="57" y="93" width="55" height="88" frameX="-36" frameY="-21" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle30" x="57" y="1" width="52" height="88" frameX="-37" frameY="-21" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle4" x="1" y="1" width="52" height="89" frameX="-37" frameY="-20" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle5" x="1" y="1" width="52" height="89" frameX="-37" frameY="-20" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle6" x="1" y="1" width="52" height="89" frameX="-37" frameY="-20" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle7" x="1" y="94" width="52" height="88" frameX="-37" frameY="-21" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle8" x="1" y="94" width="52" height="88" frameX="-37" frameY="-21" frameWidth="128" frameHeight="128"/>
+	<SubTexture name="idle9" x="1" y="94" width="52" height="88" frameX="-37" frameY="-21" frameWidth="128" frameHeight="128"/>
+</TextureAtlas>

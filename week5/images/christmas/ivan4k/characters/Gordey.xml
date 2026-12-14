@@ -1,0 +1,19 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="Gordey.png">
+	<!-- Created with Adobe Animate version 23.0.0.407 -->
+	<!-- http://www.adobe.com/products/animate.html -->
+	<SubTexture name="idle Gordey0000" x="0" y="0" width="258" height="402" frameX="0" frameY="-8" frameWidth="258" frameHeight="410"/>
+	<SubTexture name="idle Gordey0001" x="0" y="0" width="258" height="402" frameX="0" frameY="-8" frameWidth="258" frameHeight="410"/>
+	<SubTexture name="idle Gordey0002" x="258" y="0" width="255" height="406" frameX="-1" frameY="-4" frameWidth="258" frameHeight="410"/>
+	<SubTexture name="idle Gordey0003" x="258" y="0" width="255" height="406" frameX="-1" frameY="-4" frameWidth="258" frameHeight="410"/>
+	<SubTexture name="idle Gordey0004" x="513" y="0" width="253" height="409" frameX="-2" frameY="-1" frameWidth="258" frameHeight="410"/>
+	<SubTexture name="idle Gordey0005" x="513" y="0" width="253" height="409" frameX="-2" frameY="-1" frameWidth="258" frameHeight="410"/>
+	<SubTexture name="idle Gordey0006" x="766" y="0" width="253" height="410" frameX="-2" frameY="0" frameWidth="258" frameHeight="410"/>
+	<SubTexture name="idle Gordey0007" x="766" y="0" width="253" height="410" frameX="-2" frameY="0" frameWidth="258" frameHeight="410"/>
+	<SubTexture name="idle Gordey0008" x="766" y="0" width="253" height="410" frameX="-2" frameY="0" frameWidth="258" frameHeight="410"/>
+	<SubTexture name="idle Gordey0009" x="766" y="0" width="253" height="410" frameX="-2" frameY="0" frameWidth="258" frameHeight="410"/>
+	<SubTexture name="idle Gordey0010" x="766" y="0" width="253" height="410" frameX="-2" frameY="0" frameWidth="258" frameHeight="410"/>
+	<SubTexture name="idle Gordey0011" x="766" y="0" width="253" height="410" frameX="-2" frameY="0" frameWidth="258" frameHeight="410"/>
+	<SubTexture name="idle Gordey0012" x="766" y="0" width="253" height="410" frameX="-2" frameY="0" frameWidth="258" frameHeight="410"/>
+	<SubTexture name="idle Gordey0013" x="766" y="0" width="253" height="410" frameX="-2" frameY="0" frameWidth="258" frameHeight="410"/>
+</TextureAtlas>

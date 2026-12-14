@@ -1,0 +1,786 @@
+import flixel.FlxG;
+import flixel.FlxCamera;
+import flixel.FlxSprite;
+import flixel.addons.display.FlxBackdrop;
+import funkin.graphics.FunkinSprite;
+import funkin.modding.module.Module;
+import funkin.modding.PolymodHandler;
+import funkin.Paths;
+import funkin.save.Save;
+import funkin.ui.freeplay.BGScrollingText;
+import funkin.ui.title.TitleState;
+
+class Ivan4kTitleScreenModule extends Module
+{
+  // Shared with the Darina Mix mod: which custom title screen is active.
+  public static inline var DARINA_MIX_OPTION_KEY:String = "darinaMix.titleScreen";
+  public static inline var MODE_IVAN4K:String = "Ivan4k";
+  public static inline var MODE_DARINA:String = "Darina";
+  public static inline var MODE_NORMAL:String = "Normal";
+
+  static function getSharedTitleMode():String
+  {
+    if (Save.instance == null || Save.instance.modOptions == null) return null;
+
+    var raw:Dynamic = null;
+    try { raw = Save.instance.modOptions.get(DARINA_MIX_OPTION_KEY); } catch (_:Dynamic) { raw = null; }
+    if (raw == null) return null;
+
+    var s:String = null;
+    try { s = '' + raw; } catch (_:Dynamic) { s = null; }
+    if (s == MODE_IVAN4K || s == MODE_DARINA || s == MODE_NORMAL) return s;
+
+    return null;
+  }
+
+  static function isDarinaModLoaded():Bool
+  {
+    try
+    {
+      if (PolymodHandler.loadedModIds.indexOf('Darina-Mix') >= 0) return true;
+      if (PolymodHandler.loadedModDirs.indexOf('Darina-Mix') >= 0) return true;
+    }
+    catch (_:Dynamic) {}
+
+    return false;
+  }
+
+  var activeTitle:Dynamic = null;
+  var originalGf:Dynamic = null;
+  var ivanGf:FunkinSprite = null;
+  var gridBg:FlxBackdrop = null;
+  var topBar:FlxSprite = null;
+  var bottomBar:FlxSprite = null;
+  var barCamera:FlxCamera = null;
+  var titleTextCamera:FlxCamera = null;
+  var bgText1:BGScrollingText = null;
+  var bgText2:BGScrollingText = null;
+  var bgText3:BGScrollingText = null;
+  var stickerSprites:Array<FlxSprite> = [];
+  var replaceAttempts:Int = 0;
+  var titleTextTuned:Bool = false;
+  var logoTuned:Bool = false;
+
+  // Position tuning for the Animate Atlas replacement.
+  // Keep it here so we can adjust the title sprite without touching source code.
+  var offsetX:Float = 165;
+  var offsetY:Float = 195;
+  var scaleX:Float = 1.0;
+  var scaleY:Float = 1.0;
+
+  var logoScale:Float = 0.82;
+  var logoOffsetX:Float = 33;
+  var logoOffsetY:Float = 160;
+
+  // Title grid background from images/titleScreen/ivan4k/grid.png.
+  var gridAlpha:Float = 0.62;
+  var gridScale:Float = 2.0;
+  var gridVelocityX:Float = 22;
+  var gridVelocityY:Float = 34;
+  var gridColor:Int = 0xFFFFFFFF;
+
+  var barHeight:Float = 96;
+  var barAlpha:Float = 1.0;
+
+  // Works for both title-screen-text and title-screen-text-mobile,
+  // because we edit the already-created TitleState titleText sprite.
+  var titleTextColor:Int = 0xFFFF3355;
+  var titleTextScale:Float = 0.74;
+  var titleTextOffsetX:Float = 170;
+  var titleTextBottomPadding:Float = -18;
+
+  var bgTextAlpha:Float = 0.18;
+  var stickerAlpha:Float = 0.12;
+  var stickerScale:Float = 0.22;
+
+  public function new()
+  {
+    super('Ivan4kTitleScreenModule');
+  }
+
+  function onStateChangeBegin(event:StateChangeScriptEvent):Void
+  {
+    // Do not reset here. TitleState stays visible during the Enter transition,
+    // and clearing refs here lets the module create a second grid/camera layer.
+  }
+
+  function onDestroy(event:ScriptEvent):Void
+  {
+    resetModuleState();
+  }
+
+  function onUpdate(event:UpdateScriptEvent):Void
+  {
+    if (!Std.isOfType(FlxG.state, TitleState))
+    {
+      resetModuleState();
+      return;
+    }
+
+    // Give way to the Darina Mix title screen (or the normal one) when selected.
+    // If the key is missing and the Darina mod isn't installed, keep working as usual.
+    var titleMode = getSharedTitleMode();
+    if (titleMode == MODE_DARINA || titleMode == MODE_NORMAL || (titleMode == null && isDarinaModLoaded()))
+    {
+      resetModuleState();
+      return;
+    }
+
+    var title:Dynamic = FlxG.state;
+    if (activeTitle != title)
+    {
+      activeTitle = title;
+      originalGf = null;
+      ivanGf = null;
+      gridBg = null;
+      topBar = null;
+      bottomBar = null;
+      barCamera = null;
+      titleTextCamera = null;
+      bgText1 = null;
+      bgText2 = null;
+      bgText3 = null;
+      stickerSprites = [];
+      titleTextTuned = false;
+      logoTuned = false;
+      replaceAttempts = 0;
+    }
+
+    // Only decorate the real title screen after the intro/credits are skipped.
+    // This prevents the grid, bars, and Ivan4k sprite from appearing during the intro.
+    if (!isRealTitleScreen(title)) return;
+
+    ensureGridBackground(title);
+    keepGridVisible(title);
+    ensureStickerBackdrops(title);
+    updateStickerSprites();
+    ensureBackgroundTexts(title);
+    tuneLogo(title);
+    ensureBlackBars(title);
+    tuneTitleText(title);
+
+    if (ivanGf != null)
+    {
+      keepReplacementSynced(title);
+      return;
+    }
+
+    // TitleState creates gfDance a little after the state itself, so wait safely.
+    if (replaceAttempts > 180) return;
+    replaceAttempts++;
+
+    var gf = findOriginalTitleGf(title);
+    if (gf == null) return;
+
+    replaceTitleGf(title, gf);
+  }
+
+  function isRealTitleScreen(title:Dynamic):Bool
+  {
+    try
+    {
+      return title.skippedIntro == true;
+    }
+    catch (_:Dynamic) {}
+
+    return false;
+  }
+
+  function resetModuleState():Void
+  {
+    cleanupTitleObjects();
+
+    activeTitle = null;
+    originalGf = null;
+    ivanGf = null;
+    gridBg = null;
+    topBar = null;
+    bottomBar = null;
+    bgText1 = null;
+    bgText2 = null;
+    bgText3 = null;
+    stickerSprites = [];
+    if (barCamera != null)
+    {
+      try { FlxG.cameras.remove(barCamera, true); } catch (_:Dynamic) {}
+    }
+    barCamera = null;
+    if (titleTextCamera != null)
+    {
+      try { FlxG.cameras.remove(titleTextCamera, true); } catch (_:Dynamic) {}
+    }
+    titleTextCamera = null;
+    titleTextTuned = false;
+    logoTuned = false;
+    replaceAttempts = 0;
+  }
+
+  function tuneLogo(title:Dynamic):Void
+  {
+    if (logoTuned) return;
+
+    var logo:Dynamic = null;
+    try { logo = title.logoBl; } catch (_:Dynamic) {}
+    if (logo == null) return;
+
+    try
+    {
+      logo.scale.set(logoScale, logoScale);
+      logo.updateHitbox();
+      logo.x += logoOffsetX;
+      logo.y += logoOffsetY;
+    }
+    catch (_:Dynamic) {}
+
+    logoTuned = true;
+  }
+
+  function ensureBackgroundTexts(title:Dynamic):Void
+  {
+    if (bgText1 != null) return;
+
+    try
+    {
+      bgText1 = makeBgText(-FlxG.width, 118, "IVAN4K IVAN4K", true, 34, 0xFFFF315B, 2.7, FlxG.width * 3);
+      bgText2 = makeBgText(-FlxG.width, 352, "IVAN4K MIX", false, 40, 0xFFFF6F90, 2.2, FlxG.width * 3);
+      bgText3 = makeBgText(-FlxG.width, 535, "FUNKIN IVAN4K MIX", false, 32, 0xFFFF496C, 1.8, FlxG.width * 3);
+
+      addBgTextBehindTitle(title, bgText1);
+      addBgTextBehindTitle(title, bgText2);
+      addBgTextBehindTitle(title, bgText3);
+    }
+    catch (_:Dynamic)
+    {
+      bgText1 = null;
+      bgText2 = null;
+      bgText3 = null;
+    }
+  }
+
+  function ensureStickerBackdrops(title:Dynamic):Void
+  {
+    if (stickerSprites.length > 0) return;
+
+    // Two handmade copies of every sticker: repeated, but not tiled like FlxBackdrop.
+    // When a sticker fully exits one side, it wraps to the other side.
+    var names:Array<String> = [
+      'Bobrik',
+      'BwMiron',
+      'Darina',
+      'Gordey',
+      'Ivan4k',
+      'Jam_skrimer',
+      'MakrSticker',
+      'Nive',
+      'Peltnik',
+      'Tarm'
+    ];
+
+    var rows:Int = 5;
+    var perRow:Int = 10;
+    var leftSpawn:Float = -120;
+    var rightSpawn:Float = FlxG.width + 40;
+    var rowTop:Float = barHeight + 62;
+    var rowBottom:Float = FlxG.height - barHeight - 150;
+    if (rowBottom < rowTop + 80) rowBottom = rowTop + 80;
+    var rowStep:Float = (rowBottom - rowTop) / (rows - 1);
+    var colStep:Float = (FlxG.width - leftSpawn + 120) / (perRow - 1);
+
+    try
+    {
+      for (i in 0...(rows * perRow))
+      {
+        var row:Int = Std.int(i / perRow);
+        var col:Int = i % perRow;
+        var nameIndex:Int = ((col * 3) + (row * 2)) % names.length;
+
+        var sticker = new FlxSprite();
+        sticker.loadGraphic(Paths.image('titleScreen/ivan4k/sticker/' + names[nameIndex]));
+        sticker.scrollFactor.set(0, 0);
+        sticker.alpha = stickerAlpha;
+        sticker.scale.set(stickerScale, stickerScale);
+        sticker.updateHitbox();
+
+        var cellOffsetX:Float = ((row % 2) * 54) + ((col % 3) * 18);
+        var cellOffsetY:Float = ((col % 2) * 18) - ((row % 2) * 8);
+        sticker.x = leftSpawn + (col * colStep) + cellOffsetX;
+        sticker.y = rowTop + (row * rowStep) + cellOffsetY;
+
+        sticker.velocity.set(-16 - (row * 1.4), 0);
+
+        stickerSprites.push(sticker);
+        addSpriteBehindTitle(title, sticker);
+      }
+    }
+    catch (_:Dynamic)
+    {
+      stickerSprites = [];
+    }
+  }
+
+  function updateStickerSprites():Void
+  {
+    if (stickerSprites.length == 0) return;
+
+    var perRow:Int = 10;
+    var rows:Int = 5;
+    var farthestRight:Array<Float> = [];
+    for (i in 0...rows)
+    {
+      farthestRight.push(FlxG.width + 40);
+    }
+
+    var scanIdx:Int = 0;
+    for (scanSticker in stickerSprites)
+    {
+      if (scanSticker != null)
+      {
+        var scanLane:Int = Std.int(scanIdx / perRow);
+        if (scanLane < 0) scanLane = 0;
+        if (scanLane >= rows) scanLane = rows - 1;
+        var scanRight:Float = scanSticker.x + scanSticker.width;
+        if (scanRight > farthestRight[scanLane]) farthestRight[scanLane] = scanRight;
+      }
+      scanIdx++;
+    }
+
+    var idx:Int = 0;
+    for (sticker in stickerSprites)
+    {
+      if (sticker == null)
+      {
+        idx++;
+        continue;
+      }
+
+      if (sticker.x < -sticker.width - 80)
+      {
+        var lane:Int = Std.int(idx / perRow);
+        if (lane < 0) lane = 0;
+        if (lane > 4) lane = 4;
+
+        var rowTop:Float = barHeight + 62;
+        var rowBottom:Float = FlxG.height - barHeight - 150;
+        if (rowBottom < rowTop + 80) rowBottom = rowTop + 80;
+        var rowStep:Float = (rowBottom - rowTop) / 4;
+
+        var slot:Int = idx % 10;
+        // Use the real sprite width: some stickers are wide, so fixed spacing can make
+        // newly wrapped stickers appear glued together on the right side.
+        var spacing:Float = 110 + ((slot % 3) * 24) + ((lane % 2) * 18);
+        var offsetY:Float = ((slot % 3) * 16) - ((lane % 2) * 8);
+
+        sticker.x = farthestRight[lane] + spacing;
+        farthestRight[lane] = sticker.x + sticker.width;
+        sticker.y = rowTop + (lane * rowStep) + offsetY;
+      }
+
+      idx++;
+    }
+  }
+
+  function addSpriteBehindTitle(title:Dynamic, sprite:FlxSprite):Void
+  {
+    if (sprite == null) return;
+
+    var insertIndex:Int = 2;
+    try
+    {
+      var logoIndex:Int = title.members.indexOf(title.logoBl);
+      var gfIndex:Int = title.members.indexOf(title.gfDance);
+      var firstTitleObject:Int = 999999;
+      if (logoIndex >= 0 && logoIndex < firstTitleObject) firstTitleObject = logoIndex;
+      if (gfIndex >= 0 && gfIndex < firstTitleObject) firstTitleObject = gfIndex;
+      if (firstTitleObject != 999999) insertIndex = firstTitleObject;
+    }
+    catch (_:Dynamic) {}
+
+    try { title.insert(insertIndex, sprite); } catch (_:Dynamic) { try { title.add(sprite); } catch (_2:Dynamic) {} }
+  }
+
+  function makeBgText(x:Float, y:Float, text:String, right:Bool, size:Int, color:Int, speed:Float, width:Float):BGScrollingText
+  {
+    var row = new BGScrollingText(x, y, text, width, right, size);
+    row.scrollFactor.set(0, 0);
+    row.funnyColor = color;
+    row.speed = speed;
+    row.alpha = bgTextAlpha;
+    return row;
+  }
+
+  function addBgTextBehindTitle(title:Dynamic, row:BGScrollingText):Void
+  {
+    if (row == null) return;
+
+    var insertIndex:Int = 2;
+    try
+    {
+      var logoIndex:Int = title.members.indexOf(title.logoBl);
+      var gfIndex:Int = title.members.indexOf(title.gfDance);
+      var firstTitleObject:Int = 999999;
+      if (logoIndex >= 0 && logoIndex < firstTitleObject) firstTitleObject = logoIndex;
+      if (gfIndex >= 0 && gfIndex < firstTitleObject) firstTitleObject = gfIndex;
+      if (firstTitleObject != 999999) insertIndex = firstTitleObject;
+    }
+    catch (_:Dynamic) {}
+
+    try { title.insert(insertIndex, row); } catch (_:Dynamic) { try { title.add(row); } catch (_2:Dynamic) {} }
+  }
+
+  function cleanupTitleObjects():Void
+  {
+    if (activeTitle != null)
+    {
+      try { if (gridBg != null) activeTitle.remove(gridBg, true); } catch (_:Dynamic) {}
+      try { if (topBar != null) activeTitle.remove(topBar, true); } catch (_:Dynamic) {}
+      try { if (bottomBar != null) activeTitle.remove(bottomBar, true); } catch (_:Dynamic) {}
+      try { if (ivanGf != null) activeTitle.remove(ivanGf, true); } catch (_:Dynamic) {}
+      try { if (bgText1 != null) activeTitle.remove(bgText1, true); } catch (_:Dynamic) {}
+      try { if (bgText2 != null) activeTitle.remove(bgText2, true); } catch (_:Dynamic) {}
+      try { if (bgText3 != null) activeTitle.remove(bgText3, true); } catch (_:Dynamic) {}
+      try
+      {
+        for (sticker in stickerSprites)
+        {
+          if (sticker != null) activeTitle.remove(sticker, true);
+        }
+      }
+      catch (_:Dynamic) {}
+    }
+
+    if (originalGf != null)
+    {
+      try { originalGf.visible = true; } catch (_:Dynamic) {}
+      try { originalGf.active = true; } catch (_:Dynamic) {}
+    }
+  }
+
+  function tuneTitleText(title:Dynamic):Void
+  {
+    var titleText:Dynamic = null;
+    try { titleText = title.titleText; } catch (_:Dynamic) {}
+    if (titleText == null) return;
+    if (titleTextTuned) return;
+
+    try { titleText.color = titleTextColor; } catch (_:Dynamic) {}
+
+    try
+    {
+      ensureTitleTextCamera();
+      titleText.scale.set(titleTextScale, titleTextScale);
+      titleText.updateHitbox();
+      titleText.x = ((FlxG.width - titleText.width) * 0.5) + titleTextOffsetX;
+      titleText.y = FlxG.height - titleText.height - titleTextBottomPadding;
+      if (titleText.y > FlxG.height - 70) titleText.y = FlxG.height - 70;
+      if (titleText.y < FlxG.height * 0.68) titleText.y = FlxG.height * 0.68;
+
+      // Separate camera draws after barCamera, so title text is above black bars.
+      if (titleTextCamera != null) titleText.cameras = [titleTextCamera];
+      title.remove(titleText, false);
+      title.add(titleText);
+    }
+    catch (_:Dynamic) {}
+
+    titleTextTuned = true;
+  }
+
+  function ensureTitleTextCamera():Void
+  {
+    if (titleTextCamera != null) return;
+
+    try
+    {
+      titleTextCamera = new FlxCamera(0, 0, Std.int(FlxG.width), Std.int(FlxG.height), 1);
+      titleTextCamera.bgColor = 0x00000000;
+      FlxG.cameras.add(titleTextCamera, false);
+    }
+    catch (_:Dynamic)
+    {
+      titleTextCamera = null;
+    }
+  }
+
+  function ensureGridBackground(title:Dynamic):Void
+  {
+    if (gridBg != null) return;
+
+    // Wait until TitleState.startIntro() has created the real title sprites.
+    // If we add the backdrop before that, vanilla's black bg gets added above it.
+    try
+    {
+      if (title.gfDance == null || title.titleText == null) return;
+    }
+    catch (_:Dynamic)
+    {
+      return;
+    }
+
+    try
+    {
+      gridBg = new FlxBackdrop(Paths.image('titleScreen/ivan4k/grid'), 0x11, 0, 0);
+      gridBg.scrollFactor.set(0, 0);
+      gridBg.alpha = gridAlpha;
+      gridBg.color = gridColor;
+      gridBg.velocity.set(gridVelocityX, gridVelocityY);
+      gridBg.scale.set(gridScale, gridScale);
+      gridBg.updateHitbox();
+
+      // Keep it above the solid black title background, but under logo/GF/title text.
+      insertGridBehindTitleObjects(title);
+    }
+    catch (_:Dynamic)
+    {
+      gridBg = null;
+    }
+  }
+
+  function keepGridVisible(title:Dynamic):Void
+  {
+    if (gridBg == null) return;
+
+    try
+    {
+      gridBg.alpha = gridAlpha;
+      gridBg.color = gridColor;
+      gridBg.velocity.set(gridVelocityX, gridVelocityY);
+    }
+    catch (_:Dynamic) {}
+  }
+
+  function insertGridBehindTitleObjects(title:Dynamic):Void
+  {
+    if (gridBg == null) return;
+
+    var insertIndex:Int = 1;
+
+    try
+    {
+      var logoIndex:Int = title.members.indexOf(title.logoBl);
+      var gfIndex:Int = title.members.indexOf(title.gfDance);
+      var titleTextIndex:Int = title.members.indexOf(title.titleText);
+
+      var firstTitleObject:Int = 999999;
+      if (logoIndex >= 0 && logoIndex < firstTitleObject) firstTitleObject = logoIndex;
+      if (gfIndex >= 0 && gfIndex < firstTitleObject) firstTitleObject = gfIndex;
+      if (titleTextIndex >= 0 && titleTextIndex < firstTitleObject) firstTitleObject = titleTextIndex;
+
+      if (firstTitleObject != 999999)
+      {
+        insertIndex = firstTitleObject;
+      }
+    }
+    catch (_:Dynamic) {}
+
+    try
+    {
+      title.insert(insertIndex, gridBg);
+    }
+    catch (_:Dynamic)
+    {
+      try { title.add(gridBg); } catch (_2:Dynamic) {}
+    }
+  }
+
+  function ensureBlackBars(title:Dynamic):Void
+  {
+    // Create a dedicated overlay camera once. It draws after the title camera,
+    // so the bars are always visible without remove/add every frame.
+    if (barCamera == null)
+    {
+      try
+      {
+        barCamera = new FlxCamera(0, 0, Std.int(FlxG.width), Std.int(FlxG.height), 1);
+        barCamera.bgColor = 0x00000000;
+        FlxG.cameras.add(barCamera, false);
+      }
+      catch (_:Dynamic)
+      {
+        barCamera = null;
+        return;
+      }
+    }
+
+    if (topBar == null)
+    {
+      topBar = new FlxSprite(-2, 0);
+      topBar.makeGraphic(Std.int(FlxG.width + 4), Std.int(barHeight), 0xFF000000);
+      topBar.scrollFactor.set(0, 0);
+      topBar.alpha = barAlpha;
+      topBar.visible = true;
+      topBar.active = false;
+      try { topBar.cameras = [barCamera]; } catch (_:Dynamic) {}
+      try { title.add(topBar); } catch (_:Dynamic) { topBar = null; }
+    }
+
+    if (bottomBar == null)
+    {
+      bottomBar = new FlxSprite(-2, FlxG.height - barHeight);
+      bottomBar.makeGraphic(Std.int(FlxG.width + 4), Std.int(barHeight + 4), 0xFF000000);
+      bottomBar.scrollFactor.set(0, 0);
+      bottomBar.alpha = barAlpha;
+      bottomBar.visible = true;
+      bottomBar.active = false;
+      try { bottomBar.cameras = [barCamera]; } catch (_:Dynamic) {}
+      try { title.add(bottomBar); } catch (_:Dynamic) { bottomBar = null; }
+    }
+  }
+
+  function findOriginalTitleGf(title:Dynamic):Dynamic
+  {
+    var gf:Dynamic = null;
+
+    // Best path: TitleState has a gfDance field. In hscript this is usually accessible dynamically.
+    try { gf = title.gfDance; } catch (_:Dynamic) {}
+    if (isUsableTitleGf(gf)) return gf;
+
+    // Fallback: scan state members and find the sprite that has the title GF animations.
+    try
+    {
+      for (member in title.members)
+      {
+        if (isUsableTitleGf(member)) return member;
+      }
+    }
+    catch (_:Dynamic) {}
+
+    return null;
+  }
+
+  function isUsableTitleGf(obj:Dynamic):Bool
+  {
+    if (obj == null) return false;
+    if (ivanGf != null && obj == ivanGf) return false;
+
+    try
+    {
+      if (obj.animation == null) return false;
+      if (obj.animation.getByName('danceLeft') == null) return false;
+      if (obj.animation.getByName('danceRight') == null) return false;
+      if (obj.frames == null) return false;
+    }
+    catch (_:Dynamic)
+    {
+      return false;
+    }
+
+    return true;
+  }
+
+  function replaceTitleGf(title:Dynamic, oldGf:Dynamic):Void
+  {
+    var newGf:FunkinSprite = null;
+
+    try
+    {
+      newGf = FunkinSprite.createTextureAtlas(0, 0, 'titleScreen/ivan4k/ivan4kDanceTitle');
+    }
+    catch (_:Dynamic)
+    {
+      return;
+    }
+
+    setupIvanAnimations(newGf);
+    copyTitleGfDisplayState(newGf, oldGf);
+    placeIvanGf(newGf, oldGf);
+
+    var oldIndex:Int = getMemberIndex(title, oldGf);
+
+    // Keep the original object alive but invisible; this is safer than destroying a private TitleState field.
+    try { oldGf.visible = false; } catch (_:Dynamic) {}
+    try { oldGf.active = false; } catch (_:Dynamic) {}
+
+    if (!insertReplacement(title, newGf, oldIndex)) return;
+
+    // If this succeeds, vanilla beatHit will animate Ivan4k instead of the hidden GF.
+    try { title.gfDance = newGf; } catch (_:Dynamic) {}
+
+    originalGf = oldGf;
+    ivanGf = newGf;
+    keepReplacementSynced(title);
+  }
+
+  function setupIvanAnimations(sprite:FunkinSprite):Void
+  {
+    try { sprite.anim.addByFrameLabel('idle', 'Ivan4k Idle', 24, true); } catch (_:Dynamic) {}
+    try { sprite.anim.addByFrameLabel('danceLeft', 'Ivan4k Idle', 24, false); } catch (_:Dynamic) {}
+    try { sprite.anim.addByFrameLabel('danceRight', 'Ivan4k Idle', 24, false); } catch (_:Dynamic) {}
+    try { sprite.animation.play('idle', true); } catch (_:Dynamic) {}
+  }
+
+  function copyTitleGfDisplayState(newGf:FunkinSprite, oldGf:Dynamic):Void
+  {
+    try { newGf.shader = oldGf.shader; } catch (_:Dynamic) {}
+    try { newGf.cameras = oldGf.cameras; } catch (_:Dynamic) {}
+    try { newGf.scrollFactor.set(oldGf.scrollFactor.x, oldGf.scrollFactor.y); } catch (_:Dynamic) {}
+    try { newGf.alpha = oldGf.alpha; } catch (_:Dynamic) {}
+    try { newGf.visible = true; } catch (_:Dynamic) {}
+  }
+
+  function placeIvanGf(newGf:FunkinSprite, oldGf:Dynamic):Void
+  {
+    var baseX:Float = 0;
+    var baseY:Float = 140;
+    try { baseX = oldGf.x; } catch (_:Dynamic) {}
+    try { baseY = oldGf.y; } catch (_:Dynamic) {}
+
+    newGf.x = baseX + offsetX;
+    newGf.y = baseY + offsetY;
+    newGf.scale.set(scaleX, scaleY);
+    try { newGf.updateHitbox(); } catch (_:Dynamic) {}
+  }
+
+  function getMemberIndex(title:Dynamic, obj:Dynamic):Int
+  {
+    try
+    {
+      var idx = title.members.indexOf(obj);
+      if (idx != null) return idx;
+    }
+    catch (_:Dynamic) {}
+
+    return -1;
+  }
+
+  function insertReplacement(title:Dynamic, sprite:FunkinSprite, index:Int):Bool
+  {
+    try
+    {
+      if (index >= 0) title.insert(index + 1, sprite);
+      else title.add(sprite);
+      return true;
+    }
+    catch (_:Dynamic) {}
+
+    try
+    {
+      title.add(sprite);
+      return true;
+    }
+    catch (_2:Dynamic) {}
+
+    return false;
+  }
+
+  function keepReplacementSynced(title:Dynamic):Void
+  {
+    if (ivanGf == null) return;
+
+    if (originalGf != null)
+    {
+      try { originalGf.visible = false; } catch (_:Dynamic) {}
+      try { originalGf.active = false; } catch (_:Dynamic) {}
+    }
+
+    try { title.gfDance = ivanGf; } catch (_:Dynamic) {}
+
+    // If vanilla code did not call beatHit yet, keep the atlas alive with its own idle loop.
+    try
+    {
+      if (ivanGf.animation != null && ivanGf.animation.curAnim == null)
+      {
+        ivanGf.animation.play('idle', true);
+      }
+    }
+    catch (_:Dynamic) {}
+  }
+}

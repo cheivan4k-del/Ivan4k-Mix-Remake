@@ -1,0 +1,121 @@
+﻿{
+  "version": "1.0.0",
+  "backdrop": {
+    "type": "solid",
+    "fadeTime": 2,
+    "color": "#BFB3DFD8"
+  },
+  "music": {
+    "asset": "LunchboxScary",
+    "fadeTime": 2,
+    "looped": true
+  },
+  "outro": {
+    "type": "fade",
+    "fadeTime": 1
+  },
+  "dialogue": [
+    {
+      "speaker": "ivan4k-pixel-fear",
+      "speakerAnimation": "talk",
+      "box": "thorns-ivan4k-ru",
+      "boxAnimation": "idle",
+      "text": [
+        "Ой"
+      ]
+    },
+    {
+      "speaker": "spirit",
+      "speakerAnimation": "talk",
+      "box": "thorns-ivan4k-ru",
+      "boxAnimation": "idle",
+      "text": [
+        "Прямой контакт с реальными людьми, после стольких лет заточения..."
+      ]
+    },
+    {
+      "speaker": "spirit",
+      "speakerAnimation": "talk",
+      "box": "thorns-ivan4k-ru",
+      "boxAnimation": "idle",
+      "text": [
+        "Мне жаль. Кто-то должен занять моё место."
+      ]
+    },
+    {
+      "speaker": "spirit",
+      "speakerAnimation": "talk",
+      "box": "thorns-ivan4k-ru",
+      "boxAnimation": "idle",
+      "text": [
+        "Чтобы ОН заплатил за все деяния которые он сделал со мной и другими..."
+      ]
+    },
+    {
+      "speaker": "ivan4k-pixel-fear",
+      "speakerAnimation": "talk",
+      "box": "thorns-ivan4k-ru",
+      "boxAnimation": "idle",
+      "text": [
+        "..."
+      ],
+      "speed": 1
+    },
+    {
+      "speaker": "darina-pixel-scared",
+      "speakerAnimation": "talk",
+      "box": "thorns-ivan4k-ru",
+      "boxAnimation": "idle",
+      "text": [
+        "..."
+      ],
+      "speed": 1
+    },
+    {
+      "speaker": "spirit",
+      "speakerAnimation": "talk",
+      "box": "thorns-ivan4k-ru",
+      "boxAnimation": "idle",
+      "text": [
+        "Вы не против если я займу чьё-то тело, так ведь?"
+      ]
+    },
+    {
+      "speaker": "spirit",
+      "speakerAnimation": "talk",
+      "box": "thorns-ivan4k-ru",
+      "boxAnimation": "idle",
+      "text": [
+        "Лишь одна битва и я буду свободен."
+      ]
+    },
+    {
+      "speaker": "darina-pixel-scared",
+      "speakerAnimation": "talk",
+      "box": "thorns-ivan4k-ru",
+      "boxAnimation": "idle",
+      "text": [
+        "Ваня, не дай ему это сделать!"
+      ]
+    },
+    {
+      "speaker": "ivan4k-pixel-fear",
+      "speakerAnimation": "talk",
+      "box": "thorns-ivan4k-ru",
+      "boxAnimation": "idle",
+      "text": [
+        "..."
+      ],
+      "speed": 1
+    },
+    {
+      "speaker": "ivan4k-pixel-scared",
+      "speakerAnimation": "talk",
+      "box": "thorns-ivan4k-ru",
+      "boxAnimation": "idle",
+      "text": [
+        "Окей."
+      ]
+    }
+  ]
+}

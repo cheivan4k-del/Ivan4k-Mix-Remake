@@ -1,0 +1,74 @@
+{
+  "version": "1.0.0",
+  "name": "Ivan4k (Christmas)",
+  "renderType": "multianimateatlas",
+  "singTime": 8.0,
+  "assetPath": "shared:characters/ivan4k/christmas",
+  "flipX": true,
+  "offsets": [17, 14],
+  "cameraOffsets": [-18, 36],
+  "healthIcon": {
+    "id": "ivan4k"
+  },
+  "death": {
+    "cameraOffsets": [-73, 42]
+  },
+  "animations": [
+    {
+      "name": "idle",
+      "prefix": "Idle"
+    },
+    {
+      "name": "singLEFT",
+      "prefix": "Pose Left"
+    },
+    {
+      "name": "singDOWN",
+      "prefix": "Pose Down"
+    },
+    {
+      "name": "singUP",
+      "prefix": "Pose Up"
+    },
+    {
+      "name": "singRIGHT",
+      "prefix": "Pose Right"
+    },
+    {
+      "name": "singLEFTmiss",
+      "prefix": "Pose Miss Left"
+    },
+    {
+      "name": "singDOWNmiss",
+      "prefix": "Pose Miss Down"
+    },
+    {
+      "name": "singUPmiss",
+      "prefix": "Pose Miss Up"
+    },
+    {
+      "name": "singRIGHTmiss",
+      "prefix": "Pose Miss Right"
+    },
+    {
+      "asset": "shared:characters/ivan4k/christmas/death",
+      "frameRate": 16,
+      "name": "firstDeath",
+      "prefix": "firstDeath",
+      "atlasSettings": {
+        "uniqueInCache": true
+      }
+    },
+    {
+      "assetPath": "shared:characters/ivan4k/christmas/death",
+      "name": "deathLoop",
+      "prefix": "deathLoop",
+      "looped": true
+    },
+    {
+      "asset": "shared:characters/ivan4k/christmas/death",
+      "name": "deathConfirm",
+      "prefix": "deathConfirm"
+    }
+  ]
+}

@@ -1,0 +1,693 @@
+import flixel.FlxG;
+import flixel.tweens.FlxTween;
+import flixel.tweens.FlxEase;
+import flixel.util.FlxTimer;
+import flixel.text.FlxText;
+import flixel.text.FlxTextBorderStyle;
+import funkin.audio.FunkinSound;
+import funkin.Conductor;
+import funkin.Preferences;
+import funkin.play.PlayState;
+import funkin.play.song.Song;
+import funkin.save.Save;
+
+class UghIvan4kSong extends Song
+{
+  static inline var CUTSCENE_DURATION:Float = 9.0;
+
+  var hasPlayedCutscene:Bool = false;
+  var introCutsceneRunning:Bool = false;
+  var runtimeToken:Int = 0;
+  var cutsceneMusic:Null<FunkinSound>;
+  var cutsceneVoice:Null<FunkinSound>;
+  var cutsceneMusicGlobalFallback:Bool = false;
+  var cutsceneMusicStarted:Bool = false;
+  var cutsceneEnding:Bool = false;
+  var cutsceneEndTimer:Null<FlxTimer>;
+  var cutsceneConductor:Null<Conductor>;
+  var activeCutsceneToken:Int = 0;
+  var queueShyBackOnCountdown:Bool = false;
+  var shyBackCountdownTriggered:Bool = false;
+  var cutsceneSkipped:Bool = false;
+  var canSkipCutscene:Bool = false;
+  var skipText:Null<FlxText>;
+  var skipTextHideTimer:Null<FlxTimer>;
+
+  public function new()
+  {
+    super('ugh', { variation: 'ivan4k' });
+  }
+
+  public override function onCountdownStart(event:CountdownScriptEvent):Void
+  {
+    super.onCountdownStart(event);
+
+    // After cutscene: play shy-back at countdown start, then return to idle.
+    if (queueShyBackOnCountdown && !shyBackCountdownTriggered && PlayState.instance.currentStage != null)
+    {
+      queueShyBackOnCountdown = false;
+      shyBackCountdownTriggered = true;
+
+      var bf = PlayState.instance.currentStage.getBoyfriend();
+      if (bf != null)
+      {
+        // Delay after cutscene before shy-back starts.
+        new FlxTimer().start(0.1, function(_)
+        {
+          if (PlayState.instance == null || PlayState.instance.currentStage == null) return;
+          var bfShy = PlayState.instance.currentStage.getBoyfriend();
+          if (bfShy == null) return;
+          safePlayAnim(bfShy, 'shy-back', 'shy');
+
+          new FlxTimer().start(0.5, function(__)
+          {
+            if (PlayState.instance == null || PlayState.instance.currentStage == null) return;
+            var bfNow = PlayState.instance.currentStage.getBoyfriend();
+            if (bfNow == null) return;
+            safePlayAnim(bfNow, 'idle', 'danceLeft');
+          });
+        });
+      }
+    }
+
+    // Never start countdown while the cutscene is active.
+    if (introCutsceneRunning || PlayState.instance.isInCutscene)
+    {
+      event.cancel();
+      return;
+    }
+
+    if (PlayState.instance.isChartingMode)
+    {
+      hasPlayedCutscene = true;
+      return;
+    }
+
+    if (PlayState.instance.currentVariation == 'ivan4k' && !hasPlayedCutscene)
+    {
+      event.cancel();
+      hasPlayedCutscene = true;
+      startIntroCutscene();
+    }
+  }
+
+  function startIntroCutscene():Void
+  {
+    if (PlayState.instance == null || PlayState.instance.currentStage == null)
+    {
+      try { PlayState.instance.startCountdown(); } catch (_:Dynamic) {}
+      return;
+    }
+
+    runtimeToken++;
+    var localToken:Int = runtimeToken;
+    activeCutsceneToken = localToken;
+    introCutsceneRunning = true;
+    cutsceneEnding = false;
+
+    PlayState.instance.disableKeys = false;
+    PlayState.instance.isInCutscene = true;
+    PlayState.instance.mayPauseGame = false;
+    PlayState.instance.camHUD.visible = false;
+    try { PlayState.instance.togglePauseButton(); } catch (_:Dynamic) {}
+
+    var dad = PlayState.instance.currentStage.getDad();
+    var bf = PlayState.instance.currentStage.getBoyfriend();
+    if (dad != null)
+    {
+      // 00:00 - dad starts with Intro-ugh.
+      safePlayAnim(dad, 'Intro-ugh', 'intro-ugh');
+
+      try
+      {
+        // 00:00 - camera from top to opponent.
+        PlayState.instance.tweenCameraToPosition(dad.cameraFocusPoint.x + 180, dad.cameraFocusPoint.y - 220, 0.0);
+        PlayState.instance.tweenCameraZoom(0.90, 0.0, true, FlxEase.quadInOut);
+        PlayState.instance.tweenCameraToPosition(dad.cameraFocusPoint.x + 180, dad.cameraFocusPoint.y, 0.95, FlxEase.sineInOut);
+      }
+      catch (_:Dynamic) {}
+    }
+
+    startCutsceneAudio();
+    initCutsceneConductor();
+
+    var gf = PlayState.instance.currentStage.getGirlfriend();
+    if (gf != null)
+    {
+      try { gf.dance(true); } catch (_:Dynamic) {}
+    }
+
+    cutsceneSkipped = false;
+    canSkipCutscene = false;
+    if (skipTextHideTimer != null)
+    {
+      skipTextHideTimer.cancel();
+      skipTextHideTimer = null;
+    }
+    skipText = new FlxText(0, 0, 0, 'Skip [ ' + PlayState.instance.controls.getDialogueNameFromToken("CUTSCENE_ADVANCE", true) + ' ]', 20);
+    skipText.setFormat(Paths.font('vcr.ttf'), 32, 0xFFFFFFFF, "right", FlxTextBorderStyle.OUTLINE, 0xFF000000);
+    skipText.scrollFactor.set();
+    skipText.borderSize = 2;
+    skipText.alpha = 0;
+    skipText.x = FlxG.width - 210;
+    skipText.y = FlxG.height - 50;
+    skipText.cameras = [PlayState.instance.camCutscene];
+    PlayState.instance.add(skipText);
+
+    // Fixed cutscene length: 9 seconds.
+    cutsceneEndTimer = new FlxTimer();
+    cutsceneEndTimer.start(CUTSCENE_DURATION, function(_)
+    {
+      if (!isCutsceneTokenValid(localToken)) return;
+      endIntroCutsceneAndStartSong();
+    });
+
+    // 0:02.70 - slow pan to player.
+    new FlxTimer().start(2.70, function(_)
+    {
+      if (!isCutsceneTokenValid(localToken)) return;
+      if (bf == null) return;
+      try { PlayState.instance.tweenCameraToPosition(bf.cameraFocusPoint.x + 220, bf.cameraFocusPoint.y, 0.90, FlxEase.sineInOut); } catch (_:Dynamic) {}
+      try { PlayState.instance.tweenCameraZoom(0.98, 0.90, true, FlxEase.sineInOut); } catch (_:Dynamic) {}
+    });
+
+    // 0:03.60 - player shy animation.
+    new FlxTimer().start(3.60, function(_)
+    {
+      if (!isCutsceneTokenValid(localToken)) return;
+      if (bf == null) return;
+      safePlayAnim(bf, 'shy', 'idle');
+    });
+
+    // 0:05.40 - slowly return camera to opponent.
+    new FlxTimer().start(5.40, function(_)
+    {
+      if (!isCutsceneTokenValid(localToken)) return;
+      var dadNow = PlayState.instance.currentStage.getDad();
+      if (dadNow == null) return;
+      try { PlayState.instance.tweenCameraToPosition(dadNow.cameraFocusPoint.x + 180, dadNow.cameraFocusPoint.y, 1.30, FlxEase.sineInOut); } catch (_:Dynamic) {}
+      try { PlayState.instance.tweenCameraZoom(0.84, 1.30, true, FlxEase.sineInOut); } catch (_2:Dynamic) {}
+    });
+  }
+
+  function endIntroCutsceneAndStartSong():Void
+  {
+    if (PlayState.instance == null || cutsceneEnding) return;
+    cutsceneEnding = true;
+
+    clearCutsceneSubtitles();
+    stopCutsceneAudio();
+
+    PlayState.instance.camHUD.visible = true;
+    PlayState.instance.disableKeys = false;
+    PlayState.instance.isInCutscene = false;
+    PlayState.instance.mayPauseGame = true;
+    introCutsceneRunning = false;
+    if (skipText != null)
+    {
+      try { PlayState.instance.remove(skipText, true); } catch (_:Dynamic) {}
+      try { skipText.destroy(); } catch (_:Dynamic) {}
+      skipText = null;
+    }
+    queueShyBackOnCountdown = true;
+    shyBackCountdownTriggered = false;
+    try { if (PlayState.instance.subtitles != null) PlayState.instance.subtitles.visible = false; } catch (_:Dynamic) {}
+
+    // Smooth zoom-out at cutscene end before countdown begins.
+    var targetZoom:Float = 0.6;
+    #if mobile
+    // Match mobile stage base zoom to avoid snap on countdown start.
+    targetZoom = 0.7;
+    #end
+    try
+    {
+      if (PlayState.instance.currentStage != null) targetZoom = PlayState.instance.currentStage.camZoom;
+    }
+    catch (_:Dynamic) {}
+    #if mobile
+    // Keep mobile override even if stage JSON camZoom is 0.6.
+    targetZoom = 0.7;
+    #end
+
+    try { PlayState.instance.tweenCameraZoom(targetZoom, 0.33, true, FlxEase.sineOut); } catch (_:Dynamic) {}
+
+    try { PlayState.instance.togglePauseButton(true); } catch (_:Dynamic) {}
+    new FlxTimer().start(0.33, function(_)
+    {
+      if (PlayState.instance == null) return;
+      try { PlayState.instance.startCountdown(); } catch (_:Dynamic) {}
+    });
+  }
+
+  function startCutsceneAudio():Void
+  {
+    stopCutsceneAudio();
+    cutsceneMusicGlobalFallback = false;
+    cutsceneMusicStarted = false;
+
+    cutsceneMusic = loadCutsceneMusicFlexible();
+    if (cutsceneMusic != null)
+    {
+      try { cutsceneMusic.volume = 1.0; } catch (_:Dynamic) {}
+      try { cutsceneMusic.play(false); } catch (_:Dynamic) {}
+      cutsceneMusicStarted = true;
+    }
+    else
+    {
+      try { FlxG.sound.playMusic(Paths.music("cutscene-ugh-ivan4k", "week7"), 1.0, false); cutsceneMusicGlobalFallback = true; } catch (_0:Dynamic) {}
+      if (!cutsceneMusicGlobalFallback)
+      {
+        try { FlxG.sound.playMusic(Paths.music("cutscene-ugh-ivan4k"), 1.0, false); cutsceneMusicGlobalFallback = true; } catch (_1:Dynamic) {}
+      }
+      if (cutsceneMusicGlobalFallback) cutsceneMusicStarted = true;
+    }
+
+    cutsceneVoice = loadCutsceneVoiceFlexible();
+    if (cutsceneVoice != null)
+    {
+      try { cutsceneVoice.volume = 1.0; } catch (_:Dynamic) {}
+      try { cutsceneVoice.play(false); } catch (_:Dynamic) {}
+      if (!cutsceneMusicStarted) cutsceneMusicStarted = true;
+    }
+    else
+    {
+      // Last fallback in case voice file fails to load as a stream.
+      try { FunkinSound.playOnce(Paths.sound("cutscene/cutscene-ugh-ivan4k", "week7"), 1.0); } catch (_2:Dynamic) {}
+    }
+
+    assignCutsceneSubtitles();
+  }
+
+  function loadCutsceneMusicFlexible():Null<FunkinSound>
+  {
+    try { return FunkinSound.load(Paths.music("cutscene-ugh-ivan4k", "week7"), 1.0, false, false, false, false, onCutsceneMusicComplete); } catch (_0:Dynamic) {}
+    try { return FunkinSound.load(Paths.music("cutscene-ugh-ivan4k"), 1.0, false, false, false, false, onCutsceneMusicComplete); } catch (_1:Dynamic) {}
+    try { return FunkinSound.load(Paths.sound("cutscene-ugh-ivan4k", "week7"), 1.0, false, false, false, false, onCutsceneMusicComplete); } catch (_2:Dynamic) {}
+    try { return FunkinSound.load(Paths.sound("cutscene/cutscene-ugh-ivan4k", "week7"), 1.0, false, false, false, false, onCutsceneMusicComplete); } catch (_3:Dynamic) {}
+    return null;
+  }
+
+  function loadCutsceneVoiceFlexible():Null<FunkinSound>
+  {
+    try { return FunkinSound.load(Paths.sound("cutscene/cutscene-ugh-ivan4k", "week7"), 1.0); } catch (_0:Dynamic) {}
+    try { return FunkinSound.load(Paths.sound("cutscene-ugh-ivan4k", "week7"), 1.0); } catch (_1:Dynamic) {}
+    try { return FunkinSound.load(Paths.sound("cutscene/cutscene-ugh-ivan4k"), 1.0); } catch (_2:Dynamic) {}
+    try { return FunkinSound.load(Paths.sound("cutscene-ugh-ivan4k"), 1.0); } catch (_3:Dynamic) {}
+    return null;
+  }
+
+  function onCutsceneMusicComplete():Void
+  {
+    // Kept intentionally minimal; fixed timer handles cutscene end.
+  }
+
+  function assignCutsceneSubtitles():Void
+  {
+    if (PlayState.instance == null) return;
+    if (!Preferences.subtitles) return;
+    if (PlayState.instance.subtitles == null) return;
+
+    applySubtitleLanguageFont(isRussianDialogueEnabled());
+
+    var subtitleSound:Dynamic = null;
+    if (cutsceneVoice != null) subtitleSound = cutsceneVoice;
+    else if (cutsceneMusic != null) subtitleSound = cutsceneMusic;
+    else if (cutsceneMusicGlobalFallback && FlxG.sound.music != null) subtitleSound = FlxG.sound.music;
+
+    if (subtitleSound == null) return;
+
+    var targetSubtitlesPath:String = 'songs/ugh/subtitles/intro-cutscene-ivan4k';
+    if (isRussianDialogueEnabled())
+    {
+      targetSubtitlesPath = 'songs/ugh/subtitles/intro-cutscene-ivan4k-ru';
+    }
+
+    // Uses:
+    // - data/songs/ugh/subtitles/intro-cutscene-ivan4k.srt
+    // - data/songs/ugh/subtitles/intro-cutscene-ivan4k-ru.srt
+    try
+    {
+      PlayState.instance.subtitles.assignSubtitles(targetSubtitlesPath, subtitleSound);
+    }
+    catch (_:Dynamic)
+    {
+      // Fallback to EN if RU file is missing/invalid.
+      try { PlayState.instance.subtitles.assignSubtitles('songs/ugh/subtitles/intro-cutscene-ivan4k', subtitleSound); } catch (_2:Dynamic) {}
+    }
+  }
+
+  function clearCutsceneSubtitles():Void
+  {
+    if (PlayState.instance == null) return;
+    if (!Preferences.subtitles) return;
+    if (PlayState.instance.subtitles == null) return;
+
+    // Keep subtitle font consistent with language for the in-song lyrics too.
+    applySubtitleLanguageFont(isRussianDialogueEnabled());
+
+    var subtitleSound:Dynamic = null;
+    if (cutsceneVoice != null) subtitleSound = cutsceneVoice;
+    else if (cutsceneMusic != null) subtitleSound = cutsceneMusic;
+    else if (cutsceneMusicGlobalFallback && FlxG.sound.music != null) subtitleSound = FlxG.sound.music;
+
+    if (subtitleSound != null) reassignSongLyricsSubtitles(subtitleSound);
+
+    try { PlayState.instance.subtitles.visible = false; } catch (_:Dynamic) {}
+  }
+
+  function safePlayAnim(ch:Dynamic, preferred:String, fallback:String):Void
+  {
+    if (ch == null) return;
+    try
+    {
+      if (ch.hasAnimation(preferred))
+      {
+        ch.playAnimation(preferred, true, true);
+        return;
+      }
+    }
+    catch (_:Dynamic) {}
+
+    try
+    {
+      if (ch.hasAnimation(fallback))
+      {
+        ch.playAnimation(fallback, true, true);
+        return;
+      }
+    }
+    catch (_:Dynamic) {}
+
+    // No forced dance fallback (some custom chars do not have dance animations).
+  }
+
+  function isRussianDialogueEnabled():Bool
+  {
+    try
+    {
+      if (Save.instance == null) return false;
+      if (Save.instance.modOptions == null) return false;
+
+      var raw:Dynamic = Save.instance.modOptions.get("ivan4kMix.dialogueLanguage");
+      if (raw == null) return false;
+
+      var langKey:String = Std.string(raw);
+      if (langKey == null) return false;
+
+      var lowered = langKey.toLowerCase();
+      if (lowered == "ivan4k ru") return true;
+      if (lowered == "ru") return true;
+      if (StringTools.contains(lowered, "russian")) return true;
+      if (StringTools.contains(lowered, "рус")) return true;
+      return false;
+    }
+    catch (_:Dynamic)
+    {
+      return false;
+    }
+  }
+
+  function reassignSongLyricsSubtitles(soundObj:Dynamic):Void
+  {
+    if (PlayState.instance == null) return;
+    if (!Preferences.subtitles) return;
+    if (PlayState.instance.subtitles == null) return;
+    if (soundObj == null) return;
+
+    var songLyricsPath:String = 'songs/ugh/subtitles/song-lyrics-ivan4k';
+    if (isRussianDialogueEnabled())
+    {
+      songLyricsPath = 'songs/ugh/subtitles/song-lyrics-ivan4k-ru';
+    }
+
+    // Uses:
+    // - data/songs/ugh/subtitles/song-lyrics-ivan4k.srt
+    // - data/songs/ugh/subtitles/song-lyrics-ivan4k-ru.srt
+    try
+    {
+      PlayState.instance.subtitles.assignSubtitles(songLyricsPath, soundObj);
+    }
+    catch (_:Dynamic)
+    {
+      try { PlayState.instance.subtitles.assignSubtitles('songs/ugh/subtitles/song-lyrics-ivan4k', soundObj); } catch (_2:Dynamic) {}
+    }
+  }
+
+  function applySubtitleLanguageFont(isRussian:Bool):Void
+  {
+    if (PlayState.instance == null) return;
+    if (PlayState.instance.subtitles == null) return;
+
+    var textObj:Dynamic = null;
+    try { textObj = PlayState.instance.subtitles.subtitleText; } catch (_:Dynamic) {}
+    if (textObj == null)
+    {
+      try { textObj = PlayState.instance.subtitles.__Field("subtitleText", false); } catch (_:Dynamic) {}
+    }
+    if (textObj == null) return;
+
+    if (isRussian)
+    {
+      // Try mod font file first.
+      try { textObj.font = Paths.font("PIXY.ttf"); } catch (_:Dynamic) {}
+      // Fallback by family name.
+      try { textObj.font = "PIXY"; } catch (_:Dynamic) {}
+      try { textObj.size = 30; } catch (_:Dynamic) {}
+      try { textObj.bold = true; } catch (_:Dynamic) {}
+    }
+    else
+    {
+      // Default subtitle style.
+      try { textObj.font = "VCR OSD Mono"; } catch (_:Dynamic) {}
+      try { textObj.size = 30; } catch (_:Dynamic) {}
+      try { textObj.bold = false; } catch (_:Dynamic) {}
+    }
+  }
+
+  function initCutsceneConductor():Void
+  {
+    cutsceneConductor = new Conductor();
+    // Match Ugh base groove.
+    cutsceneConductor.forceBPM(160);
+    cutsceneConductor.onBeatHit.add(onCutsceneBeatHit);
+  }
+
+  function onCutsceneBeatHit():Void
+  {
+    if (PlayState.instance == null || PlayState.instance.currentStage == null) return;
+    var gf = PlayState.instance.currentStage.getGirlfriend();
+    if (gf == null) return;
+
+    var gfFinished:Bool = false;
+    try { gfFinished = gf.isAnimationFinished(); } catch (_:Dynamic) {}
+    if (gfFinished)
+    {
+      try { gf.dance(true); } catch (_:Dynamic) {}
+    }
+  }
+
+  function stopCutsceneAudio():Void
+  {
+    if (cutsceneEndTimer != null)
+    {
+      try { cutsceneEndTimer.cancel(); } catch (_:Dynamic) {}
+      cutsceneEndTimer = null;
+    }
+
+    if (cutsceneMusic != null)
+    {
+      try { cutsceneMusic.stop(); } catch (_:Dynamic) {}
+      cutsceneMusic = null;
+    }
+
+    if (cutsceneVoice != null)
+    {
+      try { cutsceneVoice.stop(); } catch (_:Dynamic) {}
+      cutsceneVoice = null;
+    }
+
+    if (cutsceneMusicGlobalFallback && FlxG.sound.music != null)
+    {
+      try { FlxG.sound.music.stop(); } catch (_:Dynamic) {}
+    }
+    cutsceneMusicGlobalFallback = false;
+    cutsceneMusicStarted = false;
+    cutsceneConductor = null;
+  }
+
+  function isCutsceneTokenValid(localToken:Int):Bool
+  {
+    if (localToken != runtimeToken) return false;
+    if (PlayState.instance == null || PlayState.instance.currentStage == null) return false;
+    return PlayState.instance.isInCutscene;
+  }
+
+  function skipCutscene():Void
+  {
+    if (!introCutsceneRunning || cutsceneSkipped) return;
+    cutsceneSkipped = true;
+    canSkipCutscene = false;
+    if (skipTextHideTimer != null)
+    {
+      skipTextHideTimer.cancel();
+      skipTextHideTimer = null;
+    }
+    runtimeToken++;
+    introCutsceneRunning = false;
+    cutsceneEnding = true;
+
+    if (PlayState.instance == null) return;
+
+    try { PlayState.instance.camCutscene.fade(0xFF000000, 0.4, false, null, true); } catch (_:Dynamic) {}
+    if (cutsceneMusic != null) try { cutsceneMusic.fadeOut(0.4, 0); } catch (_:Dynamic) {}
+    if (cutsceneMusicGlobalFallback && FlxG.sound.music != null) try { FlxG.sound.music.fadeOut(0.4, 0); } catch (_:Dynamic) {}
+
+    new FlxTimer().start(0.4, function(_)
+    {
+      if (PlayState.instance == null) return;
+
+      try { PlayState.instance.camCutscene.fade(0xFF000000, 0.4, true, null, true); } catch (_:Dynamic) {}
+
+      clearCutsceneSubtitles();
+      stopCutsceneAudio();
+
+      PlayState.instance.isInCutscene = false;
+      PlayState.instance.disableKeys = false;
+      PlayState.instance.camHUD.visible = true;
+      PlayState.instance.mayPauseGame = true;
+      queueShyBackOnCountdown = false;
+      shyBackCountdownTriggered = false;
+
+      if (skipText != null)
+      {
+        try { PlayState.instance.remove(skipText, true); } catch (_:Dynamic) {}
+        try { skipText.destroy(); } catch (_:Dynamic) {}
+        skipText = null;
+      }
+
+      try { PlayState.instance.togglePauseButton(true); } catch (_:Dynamic) {}
+      try { PlayState.instance.tweenCameraZoom(0.6, 0.3, true); } catch (_:Dynamic) {}
+
+      PlayState.instance.startCountdown();
+    });
+  }
+
+  public override function onCreate(event:ScriptEvent):Void
+  {
+    super.onCreate(event);
+    
+    // Preload cutscene audio assets to avoid runtime lag and desync on weaker devices
+    try { Paths.music("cutscene-ugh-ivan4k", "week7"); } catch (_:Dynamic) {}
+    try { Paths.sound("cutscene/cutscene-ugh-ivan4k", "week7"); } catch (_:Dynamic) {}
+
+    hasPlayedCutscene = false;
+    introCutsceneRunning = false;
+    runtimeToken++;
+    stopCutsceneAudio();
+    cutsceneEnding = false;
+    activeCutsceneToken = runtimeToken;
+    queueShyBackOnCountdown = false;
+    shyBackCountdownTriggered = false;
+  }
+
+  public override function onSongRetry(event:ScriptEvent):Void
+  {
+    super.onSongRetry(event);
+    hasPlayedCutscene = true;
+    introCutsceneRunning = false;
+    runtimeToken++;
+    stopCutsceneAudio();
+    cutsceneSkipped = false;
+    canSkipCutscene = false;
+    if (skipText != null) { try { PlayState.instance.remove(skipText, true); } catch (_:Dynamic) {} try { skipText.destroy(); } catch (_:Dynamic) {} skipText = null; }
+    cutsceneEnding = false;
+    activeCutsceneToken = runtimeToken;
+    queueShyBackOnCountdown = false;
+    shyBackCountdownTriggered = false;
+  }
+
+  public override function onDestroy(event:ScriptEvent):Void
+  {
+    super.onDestroy(event);
+    introCutsceneRunning = false;
+    runtimeToken++;
+    stopCutsceneAudio();
+    cutsceneEnding = false;
+    activeCutsceneToken = runtimeToken;
+    queueShyBackOnCountdown = false;
+    shyBackCountdownTriggered = false;
+  }
+
+  public override function onUpdate(event:UpdateScriptEvent):Void
+  {
+    super.onUpdate(event);
+
+    if (!introCutsceneRunning || cutsceneEnding) return;
+    if (cutsceneConductor == null) return;
+
+    if (cutsceneMusic != null)
+    {
+      cutsceneConductor.update(cutsceneMusic.time);
+    }
+    else if (cutsceneMusicGlobalFallback && FlxG.sound.music != null)
+    {
+      cutsceneConductor.update(FlxG.sound.music.time);
+    }
+
+    if (!cutsceneSkipped && PlayState.instance.controls != null && PlayState.instance.controls.CUTSCENE_ADVANCE)
+    {
+      if (!canSkipCutscene)
+      {
+        if (skipText != null)
+        {
+          FlxTween.tween(skipText, {alpha: 1}, 0.5, {ease: FlxEase.quadOut});
+          new FlxTimer().start(0.5, function(_) { canSkipCutscene = true; });
+
+          // Auto-hide the hint after 5s if the player never confirmed the skip.
+          if (skipTextHideTimer != null) skipTextHideTimer.cancel();
+          skipTextHideTimer = new FlxTimer().start(5, function(_)
+          {
+            skipTextHideTimer = null;
+            if (!cutsceneSkipped && canSkipCutscene)
+            {
+              canSkipCutscene = false;
+              if (skipText != null)
+              {
+                try { FlxTween.cancelTweensOf(skipText); } catch (_:Dynamic) {}
+                try { FlxTween.tween(skipText, {alpha: 0}, 0.5, {ease: FlxEase.quadOut}); } catch (_:Dynamic) {}
+              }
+            }
+          });
+        }
+      }
+    }
+    if (PlayState.instance.controls != null && PlayState.instance.controls.CUTSCENE_ADVANCE && canSkipCutscene && !cutsceneSkipped)
+    {
+      skipCutscene();
+    }
+  }
+
+  public override function onSongStart(event:ScriptEvent):Void
+  {
+    super.onSongStart(event);
+
+    // PlayState assigns default song lyrics at song start; override it with RU when needed.
+    applySubtitleLanguageFont(isRussianDialogueEnabled());
+    try
+    {
+      reassignSongLyricsSubtitles(FlxG.sound.music);
+    }
+    catch (_:Dynamic) {}
+  }
+
+  public override function isSongNew(currentDifficulty:String, currentVariation:String):Bool
+  {
+    if (currentVariation == 'ivan4k')
+    {
+      var beaten:Bool = Save.instance.hasBeatenSong(this.id, null, this.variation);
+      return !beaten;
+    }
+
+    return false;
+  }
+}

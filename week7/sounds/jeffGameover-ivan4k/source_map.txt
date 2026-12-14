@@ -1,0 +1,28 @@
+﻿1. 01_ugly_rhythm.ogg
+   source: jeffGameover-7.ogg
+   line: You are ugly and you cannot keep a rhythm.
+
+2. 02_try_week_one.ogg
+   source: jeffGameover-4.ogg
+   line: Maybe you should go play week one again.
+
+3. 03_that_was_terrible.ogg
+   source: jeffGameover-23.ogg
+   line: That was terrible, just terrible.
+
+4. 04_you_want_to_cry.ogg
+   source: jeffGameover-16.ogg
+   line: You just make me want to cry.
+
+5. 05_called_failure.ogg
+   source: jeffGameover-20.ogg
+   line: That is called failure.
+
+6. 06_goddamn_failure.ogg
+   source: jeffGameover-18.ogg
+   line: ...you are such a goddamn failure.
+
+7. 07_weak_ass.ogg
+   source: jeffGameover-9.ogg
+   line: You weak ass...
+

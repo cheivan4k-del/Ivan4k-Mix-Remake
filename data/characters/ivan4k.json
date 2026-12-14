@@ -1,0 +1,133 @@
+{
+  "version": "1.0.0",
+  "name": "Ivan4k",
+  "renderType": "multianimateatlas",
+  "singTime": 8.0,
+  "assetPath": "shared:characters/ivan4k/default",
+  "flipX": true,
+  "offsets": [17, 14],
+  "cameraOffsets": [-18, 36],
+  "healthIcon": {
+    "id": "ivan4k"
+  },
+  "death": {
+    "cameraOffsets": [-73, 42]
+  },
+  "animations": [
+    {
+      "name": "idle",
+      "prefix": "Idle"
+    },
+    {
+      "name": "singLEFT",
+      "prefix": "Pose Left"
+    },
+    {
+      "name": "singDOWN",
+      "prefix": "Pose Down"
+    },
+    {
+      "name": "singUP",
+      "prefix": "Pose Up"
+    },
+    {
+      "name": "singRIGHT",
+      "prefix": "Pose Right"
+    },
+    {
+      "name": "singLEFTmiss",
+      "prefix": "Pose Miss Left"
+    },
+    {
+      "name": "singDOWNmiss",
+      "prefix": "Pose Miss Down"
+    },
+    {
+      "name": "singUPmiss",
+      "prefix": "Pose Miss Up"
+    },
+    {
+      "name": "singRIGHTmiss",
+      "prefix": "Pose Miss Right"
+    },
+    {
+      "name": "scared",
+      "frameRate": 24,
+      "prefix": "Pose Scared"
+    },
+    {
+      "name": "scared-looped",
+      "frameRate": 24,
+      "looped": true,
+      "prefix": "Pose Scared"
+    },
+    {
+      "name": "scared-alt",
+      "frameRate": 24,
+      "prefix": "Pose Scared Alt"
+    },
+    {
+      "name": "scared-alt-looped",
+      "frameRate": 24,
+      "looped": true,
+      "prefix": "Pose Scared Alt"
+    },
+    {
+      "name": "dodge",
+      "prefix": "Pose Dodge"
+    },
+    {
+      "name": "hey",
+      "assetPath": "shared:characters/ivan4k/default/extraAnims",
+      "prefix": "Pose Hey",
+      "offsets": [-35, 13]
+    },
+    {
+      "name": "hurt",
+      "asset": "shared:characters/ivan4k/default/extraAnims",
+      "prefix": "Pose Hurt",
+      "offsets": [-37, 10]
+    },
+    {
+      "name": "footTap",
+      "asset": "shared:characters/ivan4k/default/extraAnims",
+      "prefix": "Pose footTap",
+      "offsets": [-37, 10]
+    },
+    {
+      "name": "shy",
+      "asset": "shared:characters/ivan4k/default/extraAnims",
+      "prefix": "Pose Shy",
+      "offsets": [-35, 13] 
+    },
+    {
+      "name": "shy-back",
+      "asset": "shared:characters/ivan4k/default/extraAnims",
+      "prefix": "Pose Bacl Shy",
+      "offsets": [-35, 13]
+    },
+    {
+      "asset": "shared:characters/ivan4k/default/death",
+      "frameRate": 16,
+      "offsets": [13, -7],
+      "name": "firstDeath",
+      "prefix": "firstDeath",
+      "atlasSettings": {
+        "uniqueInCache": true
+      }
+    },
+    {
+      "assetPath": "shared:characters/ivan4k/default/death",
+      "offsets": [13, -7],
+      "name": "deathLoop",
+      "prefix": "deathLoop",
+      "looped": true
+    },
+    {
+      "asset": "shared:characters/ivan4k/default/death",
+      "offsets": [13, -7],
+      "name": "deathConfirm",
+      "prefix": "deathConfirm"
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+import funkin.modding.module.Module;
+import funkin.ui.credits.CreditsDataHandler;
+
+/**
+ * CreditsIvan4kMixInjection
+ *
+ * Inserts an additional credits block for the "Ivan4k Mix" mod near the top of Credits.
+ * URLs are intentionally omitted (as requested).
+ *
+ * This script is separate from other credits injections to keep things modular.
+ */
+class CreditsIvan4kMixInjection extends Module
+{
+  var applied:Bool = false;
+
+  public function new()
+  {
+    super("CreditsIvan4kMixInjection");
+    active = true;
+  }
+
+  override function onUpdate(event)
+  {
+    super.onUpdate(event);
+
+    if (applied) return;
+
+    var data:Dynamic = null;
+    try { data = CreditsDataHandler.CREDITS_DATA; } catch (e:Dynamic) { data = null; }
+    if (data == null) return;
+
+    var entries:Dynamic = null;
+    try { entries = data.entries; } catch (e:Dynamic) { entries = null; }
+    if (entries == null) return;
+
+    // Prevent duplicates.
+    var alreadyInserted:Bool = false;
+    try
+    {
+      var len:Int = entries.length;
+      for (i in 0...len)
+      {
+        var entry:Dynamic = entries[i];
+        if (entry == null) continue;
+
+        var headerStr:String = "";
+        try { if (entry.header != null) headerStr = Std.string(entry.header); } catch (err:Dynamic) { headerStr = ""; }
+
+        if (headerStr == "Ivan4k Mix")
+        {
+          alreadyInserted = true;
+          break;
+        }
+      }
+    }
+    catch (e:Dynamic) {}
+
+    if (!alreadyInserted)
+    {
+      // Insert at the very top, but AFTER the other custom mod block if it exists.
+      // We do: find index of "Without a new year" and insert right after; otherwise unshift.
+      var insertIndex:Int = 0;
+
+      try
+      {
+        var len2:Int = entries.length;
+        for (i in 0...len2)
+        {
+          var entry2:Dynamic = entries[i];
+          if (entry2 == null) continue;
+
+          var headerStr2:String = "";
+          try { if (entry2.header != null) headerStr2 = Std.string(entry2.header); } catch (err2:Dynamic) { headerStr2 = ""; }
+
+          if (headerStr2 == "Without a new year")
+          {
+            insertIndex = i + 1;
+            break;
+          }
+        }
+      }
+      catch (e:Dynamic) {}
+
+      var block:Dynamic =
+        {
+          header: "Ivan4k Mix",
+          body: [
+            {line: "Ivan4k — director, charter, artist, animator"},
+            {line: "BwMiron — composer, charter"},
+            {line: "Naomi Fujisoma — charter"},
+            {line: "Tarmich — charter"},
+            {line: "Nonem — charter"},
+            {line: "Kosmo Kai — charter, artist"},
+            {line: "Fedya_Krish — artist"},
+            {line: "Flodark — artist"},
+            {line: "MakrSus — artist, charter"},
+            {line: "Mandarinka_orig — artist"},
+            {line: "Nivenumberfive — artist"},
+            {line: "Wers — composer"},
+            {line: "JamSkrimer — composer"},
+            {line: "Peltnik — support"},
+            {line: "Sanke4ik — composer"},
+            {line: "Floppik — support"}
+          ],
+          appendBackers: false
+        };
+
+      try
+      {
+        if (entries.insert != null)
+        {
+          entries.insert(insertIndex, block);
+        }
+        else if (insertIndex <= 0)
+        {
+          entries.unshift(block);
+        }
+        else
+        {
+          // Fallback without Array.insert(): rebuild using splice.
+          entries.splice(insertIndex, 0, block);
+        }
+      }
+      catch (e:Dynamic) {}
+    }
+
+    applied = true;
+  }
+}

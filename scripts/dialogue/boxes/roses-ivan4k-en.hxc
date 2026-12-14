@@ -1,0 +1,70 @@
+import flixel.tweens.FlxEase;
+import flixel.tweens.FlxTween;
+import funkin.play.cutscene.dialogue.ConversationState;
+import funkin.play.cutscene.dialogue.DialogueBox;
+import funkin.audio.FunkinSound;
+
+class RosesIvan4kEnDialogueBox extends DialogueBox
+{
+  function new()
+  {
+    super('roses-ivan4k-en');
+  }
+
+  function onAnimationFinished(name:String):Void
+  {
+    super.onAnimationFinished(name);
+
+    if (name == 'sentenceEnd')
+    {
+      playAnimation('idle');
+    }
+    if (name == 'click')
+    {
+      playAnimation('speaking');
+    }
+  }
+
+  function onTypingComplete():Void
+  {
+    playAnimation('sentenceEnd');
+    super.onTypingComplete();
+  }
+
+  public function onDialogueStart(event:DialogueScriptEvent):Void
+  {
+    super.onDialogueStart(event);
+  }
+
+  public function onDialogueLine(event:DialogueScriptEvent):Void
+  {
+    // Keep vanilla Roses box behavior so the pointer/hand cycle appears.
+    event.conversation.state = ConversationState.Opening;
+
+    FunkinSound.playOnce(Paths.sound('textboxClick'), 0.6);
+
+    super.onDialogueLine(event);
+
+    if (getCurrentAnimation() == 'idle')
+    {
+      playAnimation('click');
+    }
+    else if (getCurrentAnimation() == 'click')
+    {
+      playAnimation('speaking');
+    }
+  }
+
+  public function onDialogueEnd(event:DialogueScriptEvent):Void
+  {
+    super.onDialogueEnd(event);
+
+    this.textDisplay.visible = false;
+    playAnimation('exit', false);
+  }
+
+  override function onDestroy(event:ScriptEvent)
+  {
+    super.onDestroy(event);
+  }
+}

@@ -1,0 +1,49 @@
+import funkin.play.PlayState;
+import funkin.play.notes.notekind.NoteKind;
+
+class Weekend1LightCanIvan4kAlt extends NoteKind
+{
+  public function new()
+  {
+    super("weekend-1-lightcan", "Light Can (ivan4k alt texture)");
+  }
+
+  override function onNoteIncoming(event:NoteScriptEvent):Void
+  {
+    super.onNoteIncoming(event);
+    if (event == null || event.note == null || event.note.noteData == null) return;
+    if (!shouldUseAltTexture()) return;
+
+    applyAltNoteAtlas(event.note);
+  }
+
+  function shouldUseAltTexture():Bool
+  {
+    if (PlayState.instance == null) return true;
+    if (PlayState.instance.isChartingMode) return true;
+    return PlayState.instance.currentVariation == "ivan4k";
+  }
+
+  function applyAltNoteAtlas(note:Dynamic):Void
+  {
+    try { note.frames = Paths.getSparrowAtlas("ivan4k/notes-alt"); } catch (_:Dynamic) { return; }
+
+    try { if (note.animation.getByName("purpleScroll") == null) note.animation.addByPrefix("purpleScroll", "noteLeft"); } catch (_:Dynamic) {}
+    try { if (note.animation.getByName("blueScroll") == null) note.animation.addByPrefix("blueScroll", "noteDown"); } catch (_:Dynamic) {}
+    try { if (note.animation.getByName("greenScroll") == null) note.animation.addByPrefix("greenScroll", "noteUp"); } catch (_:Dynamic) {}
+    try { if (note.animation.getByName("redScroll") == null) note.animation.addByPrefix("redScroll", "noteRight"); } catch (_:Dynamic) {}
+
+    try
+    {
+      var animName:String = switch (note.noteData.data % 4)
+      {
+        case 0: "purpleScroll";
+        case 1: "blueScroll";
+        case 2: "greenScroll";
+        default: "redScroll";
+      };
+      note.animation.play(animName);
+    }
+    catch (_:Dynamic) {}
+  }
+}

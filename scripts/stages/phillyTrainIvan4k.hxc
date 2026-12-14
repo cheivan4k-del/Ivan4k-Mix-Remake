@@ -1,0 +1,645 @@
+import flixel.FlxG;
+import flixel.FlxSprite;
+import flixel.addons.display.FlxBackdrop;
+import flixel.util.FlxColor;
+import funkin.FunkinMemory;
+import funkin.audio.FunkinSound;
+import funkin.graphics.shaders.AdjustColorShader;
+import funkin.play.character.CharacterType;
+import funkin.play.stage.Stage;
+
+class PhillyTrainIvan4kStage extends Stage
+{
+  static inline var NEAR_CAR_Z_INDEX:Int = 45;
+  static inline var FAR_CAR_Z_INDEX:Int = 44;
+  static inline var NEAR_CAR_POOL_SIZE:Int = 5;
+  static inline var FAR_CAR_POOL_SIZE:Int = 5;
+  static inline var NEAR_CAR_TRIGGER_X:Float = 1550;
+  static inline var NEAR_CAR_SOUND_X:Float = 2700;
+  static inline var NEAR_CAR_START_X:Float = 3150;
+  static inline var NEAR_CAR_END_X:Float = -1750;
+  static inline var FAR_CAR_SOUND_X:Float = -900;
+  static inline var FAR_CAR_START_X:Float = -1650;
+  static inline var FAR_CAR_END_X:Float = 3150;
+  static inline var NEAR_CAR_BASE_Y:Float = 1275;
+  static inline var FAR_CAR_BASE_Y:Float = 1135;
+  static inline var CAR_Y_RANDOM_JITTER:Float = 3;
+  static inline var NEAR_CAR_MIN_SPAWN_GAP_X:Float = 430;
+  static inline var FAR_CAR_MIN_SPAWN_GAP_X:Float = 320;
+  static inline var MIST1_BASE_VEL_X:Float = -45;
+  static inline var MIST2_BASE_VEL_X:Float = -22;
+  static inline var MIST_BOOST_TRIGGER_X:Float = 2600;
+  static inline var MIST_BOOST_DECAY:Float = 22;
+  static inline var MIST_BOOST_MAX:Float = 260;
+
+  function new()
+  {
+    super('phillyTrainIvan4k');
+  }
+
+  var colorShaderBf:AdjustColorShader;
+  var colorShaderDad:AdjustColorShader;
+  var colorShaderGf:AdjustColorShader;
+  var mistLayer:FlxBackdrop;
+  var mistLayer2:FlxBackdrop;
+
+  var nearCars:Array<FlxSprite> = [];
+  var farCars:Array<FlxSprite> = [];
+  var nearCarsActive:Array<Bool> = [];
+  var farCarsActive:Array<Bool> = [];
+  var nearCarsSpeed:Array<Float> = [];
+  var farCarsSpeed:Array<Float> = [];
+  var nearCarsHairTriggered:Array<Bool> = [];
+  var nearCarsSoundTriggered:Array<Bool> = [];
+  var nearCarsMistTriggered:Array<Bool> = [];
+  var farCarsSoundTriggered:Array<Bool> = [];
+
+  var spawnLeftLaneNext:Bool = true;
+  var nextTrafficBeat:Int = 4;
+  var nearSpawnCooldown:Float = 0;
+  var farSpawnCooldown:Float = 0;
+  var trafficBurstMode:Bool = false;
+  var trafficModeBeatsLeft:Int = 0;
+
+  var gfHairBlowing:Bool = false;
+  var gfHairTimer:Float = 0;
+  var gfHairPending:Bool = false;
+  var gfHairDelayTimer:Float = 0;
+  var gfHairQueue:Int = 0;
+  var mistBoost:Float = 0;
+
+  var trafficPaused:Bool = false;
+
+  public override function onCountdownStart(event:CountdownScriptEvent):Void
+  {
+    super.onCountdownStart(event);
+  }
+
+  function buildStage()
+  {
+    super.buildStage();
+
+    colorShaderBf = new AdjustColorShader();
+    colorShaderDad = new AdjustColorShader();
+    colorShaderGf = new AdjustColorShader();
+
+    colorShaderBf.brightness = 1;
+    colorShaderBf.hue = -21;
+    colorShaderBf.contrast = 31;
+    colorShaderBf.saturation = -31;
+
+    colorShaderGf.brightness = -10;
+    colorShaderGf.hue = -23;
+    colorShaderGf.contrast = 26;
+    colorShaderGf.saturation = -31;
+
+    colorShaderDad.brightness = -2;
+    colorShaderDad.hue = -22;
+    colorShaderDad.contrast = 25;
+    colorShaderDad.saturation = -31;
+
+    var trainProp = getNamedProp('train');
+    if (trainProp != null)
+    {
+      trainProp.zIndex = 43;
+    }
+
+    buildTrafficSprites();
+    buildMistLayer();
+    resetTraffic();
+    refresh();
+  }
+
+  function onCreate(event:ScriptEvent):Void
+  {
+    super.onCreate(event);
+
+    FunkinMemory.cacheSound(Paths.sound('carPass0', 'week4'));
+    FunkinMemory.cacheSound(Paths.sound('carPass1', 'week4'));
+  }
+
+  function fetchAssetPaths():Array<String>
+  {
+    var results:Array<String> = super.fetchAssetPaths();
+    results.push(Paths.image('philly/ivan4k/phillyCars', 'week3'));
+    results.push(Paths.image('philly/ivan4k/mist', 'week3'));
+    results.push(Paths.image('philly/ivan4k/mist2', 'week3'));
+    results.push(Paths.sound('carPass0', 'week4'));
+    results.push(Paths.sound('carPass1', 'week4'));
+    return results;
+  }
+
+  function buildMistLayer():Void
+  {
+    mistLayer = new FlxBackdrop(Paths.image('philly/ivan4k/mist', 'week3'), 0x01);
+    mistLayer.setPosition(-900, 1410);
+    mistLayer.scale.set(5.55, 5.55);
+    mistLayer.scrollFactor.set(0.95, 0.95);
+    mistLayer.zIndex = 400;
+    mistLayer.alpha = 0.4;
+    mistLayer.velocity.x = MIST1_BASE_VEL_X;
+    add(mistLayer);
+
+    mistLayer2 = new FlxBackdrop(Paths.image('philly/ivan4k/mist2', 'week3'), 0x01);
+    mistLayer2.setPosition(-900, 820);
+    mistLayer2.scale.set(4.5, 4.5);
+    mistLayer2.scrollFactor.set(0.9, 0.9);
+    mistLayer2.zIndex = 47;
+    mistLayer2.alpha = 1.0;
+    mistLayer2.velocity.x = MIST2_BASE_VEL_X;
+    add(mistLayer2);
+  }
+
+  function buildTrafficSprites():Void
+  {
+    nearCars = [];
+    farCars = [];
+    nearCarsActive = [];
+    farCarsActive = [];
+    nearCarsSpeed = [];
+    farCarsSpeed = [];
+    nearCarsHairTriggered = [];
+    nearCarsSoundTriggered = [];
+    nearCarsMistTriggered = [];
+    farCarsSoundTriggered = [];
+
+    var carFrames = Paths.getSparrowAtlas('philly/ivan4k/phillyCars', 'week3');
+
+    for (i in 0...NEAR_CAR_POOL_SIZE)
+    {
+      var nearCar = new FlxSprite();
+      nearCar.frames = carFrames;
+      addCarAnimations(nearCar);
+      nearCar.zIndex = NEAR_CAR_Z_INDEX;
+      nearCar.visible = false;
+      nearCar.active = false;
+      nearCar.flipX = true;
+      nearCar.color = FlxColor.WHITE;
+      nearCar.alpha = 1.0;
+      add(nearCar);
+
+      nearCars.push(nearCar);
+      nearCarsActive.push(false);
+      nearCarsSpeed.push(0);
+      nearCarsHairTriggered.push(false);
+      nearCarsSoundTriggered.push(false);
+      nearCarsMistTriggered.push(false);
+    }
+
+    for (i in 0...FAR_CAR_POOL_SIZE)
+    {
+      var farCar = new FlxSprite();
+      farCar.frames = carFrames;
+      addCarAnimations(farCar);
+      farCar.zIndex = FAR_CAR_Z_INDEX;
+      farCar.visible = false;
+      farCar.active = false;
+      farCar.scale.set(0.78, 0.78);
+      farCar.color = 0xFF7A7A7A;
+      farCar.alpha = 1.0;
+      farCar.flipX = false;
+      add(farCar);
+
+      farCars.push(farCar);
+      farCarsActive.push(false);
+      farCarsSpeed.push(0);
+      farCarsSoundTriggered.push(false);
+    }
+
+    refresh();
+  }
+
+  function addCarAnimations(sprite:FlxSprite):Void
+  {
+    sprite.animation.addByPrefix('car1', 'car1', 0, false);
+    sprite.animation.addByPrefix('car2', 'car2', 0, false);
+    sprite.animation.addByPrefix('car3', 'car3', 0, false);
+    sprite.animation.addByPrefix('car4', 'car4', 0, false);
+  }
+
+  function resetTraffic():Void
+  {
+    nextTrafficBeat = 4;
+    spawnLeftLaneNext = true;
+    nearSpawnCooldown = 0;
+    farSpawnCooldown = 0;
+    trafficBurstMode = false;
+    trafficModeBeatsLeft = 0;
+
+    gfHairBlowing = false;
+    gfHairTimer = 0;
+    gfHairPending = false;
+    gfHairDelayTimer = 0;
+    gfHairQueue = 0;
+    mistBoost = 0;
+
+    trafficPaused = false;
+
+    for (i in 0...nearCars.length)
+    {
+      nearCarsActive[i] = false;
+      nearCarsSpeed[i] = 0;
+      nearCarsHairTriggered[i] = false;
+      nearCarsSoundTriggered[i] = false;
+      nearCarsMistTriggered[i] = false;
+
+      var nearCar = nearCars[i];
+      if (nearCar != null)
+      {
+        nearCar.visible = false;
+        nearCar.active = false;
+        nearCar.x = NEAR_CAR_START_X;
+        nearCar.y = NEAR_CAR_BASE_Y;
+        nearCar.angle = -3;
+      }
+    }
+
+    for (i in 0...farCars.length)
+    {
+      farCarsActive[i] = false;
+      farCarsSpeed[i] = 0;
+      farCarsSoundTriggered[i] = false;
+
+      var farCar = farCars[i];
+      if (farCar != null)
+      {
+        farCar.visible = false;
+        farCar.active = false;
+        farCar.x = FAR_CAR_START_X;
+        farCar.y = FAR_CAR_BASE_Y;
+        farCar.angle = 1.5;
+      }
+    }
+
+    playGfHairFall();
+    applyMistVelocity();
+  }
+
+  function getFreeNearCarIndex():Int
+  {
+    for (i in 0...nearCars.length)
+    {
+      if (!nearCarsActive[i]) return i;
+    }
+    return -1;
+  }
+
+  function getFreeFarCarIndex():Int
+  {
+    for (i in 0...farCars.length)
+    {
+      if (!farCarsActive[i]) return i;
+    }
+    return -1;
+  }
+
+  function trySpawnTraffic(beat:Int):Void
+  {
+    if (beat < nextTrafficBeat) return;
+
+    var spawnChance:Int = trafficBurstMode ? 72 : 28;
+    if (!FlxG.random.bool(spawnChance))
+    {
+      nextTrafficBeat = beat + (trafficBurstMode ? FlxG.random.int(1, 2) : FlxG.random.int(2, 4));
+      return;
+    }
+
+    var spawned:Bool = false;
+
+    if (spawnLeftLaneNext)
+    {
+      spawned = trySpawnNearCars();
+      if (!spawned) spawned = trySpawnFarCars();
+    }
+    else
+    {
+      spawned = trySpawnFarCars();
+      if (!spawned) spawned = trySpawnNearCars();
+    }
+
+    if (spawned)
+    {
+      spawnLeftLaneNext = !spawnLeftLaneNext;
+      nextTrafficBeat = beat + (trafficBurstMode ? FlxG.random.int(1, 2) : FlxG.random.int(2, 5));
+    }
+    else
+    {
+      nextTrafficBeat = beat + (trafficBurstMode ? 1 : 2);
+    }
+  }
+
+  function trySpawnNearCars():Bool
+  {
+    if (nearSpawnCooldown > 0) return false;
+    if (!canSpawnNearBySpacing()) return false;
+    var idx:Int = getFreeNearCarIndex();
+    if (idx < 0) return false;
+
+    spawnNearCars(idx);
+    nearSpawnCooldown = trafficBurstMode ? FlxG.random.float(0.12, 0.28) : FlxG.random.float(0.45, 0.95);
+    return true;
+  }
+
+  function trySpawnFarCars():Bool
+  {
+    if (farSpawnCooldown > 0) return false;
+    if (!canSpawnFarBySpacing()) return false;
+    var idx:Int = getFreeFarCarIndex();
+    if (idx < 0) return false;
+
+    spawnFarCars(idx);
+    farSpawnCooldown = trafficBurstMode ? FlxG.random.float(0.18, 0.35) : FlxG.random.float(0.55, 1.10);
+    return true;
+  }
+
+  function canSpawnNearBySpacing():Bool
+  {
+    var minX:Float = NEAR_CAR_START_X - NEAR_CAR_MIN_SPAWN_GAP_X;
+    for (i in 0...nearCars.length)
+    {
+      if (!nearCarsActive[i]) continue;
+      var car = nearCars[i];
+      if (car == null) continue;
+      if (car.x > minX) return false;
+    }
+    return true;
+  }
+
+  function canSpawnFarBySpacing():Bool
+  {
+    var maxX:Float = FAR_CAR_START_X + FAR_CAR_MIN_SPAWN_GAP_X;
+    for (i in 0...farCars.length)
+    {
+      if (!farCarsActive[i]) continue;
+      var car = farCars[i];
+      if (car == null) continue;
+      if (car.x < maxX) return false;
+    }
+    return true;
+  }
+
+  function spawnNearCars(index:Int):Void
+  {
+    var nearCar = nearCars[index];
+    if (nearCar == null) return;
+
+    var nearVariant:Int = FlxG.random.int(1, 4);
+    nearCar.visible = true;
+    nearCar.active = true;
+    nearCar.x = NEAR_CAR_START_X;
+    nearCar.y = NEAR_CAR_BASE_Y + FlxG.random.float(-CAR_Y_RANDOM_JITTER, CAR_Y_RANDOM_JITTER);
+    if (nearVariant == 4) nearCar.y -= 43;
+    nearCar.angle = FlxG.random.float(-4, -1.5);
+    nearCar.scale.set(1.08, 1.08);
+    nearCar.color = FlxColor.WHITE;
+    nearCar.alpha = 1.0;
+    nearCar.flipX = true;
+    nearCar.animation.play('car' + nearVariant, true);
+
+    nearCarsActive[index] = true;
+    nearCarsSpeed[index] = FlxG.random.float(1350, 1650);
+    nearCarsHairTriggered[index] = false;
+    nearCarsSoundTriggered[index] = false;
+    nearCarsMistTriggered[index] = false;
+  }
+
+  function spawnFarCars(index:Int):Void
+  {
+    var farCar = farCars[index];
+    if (farCar == null) return;
+
+    var farVariant:Int = FlxG.random.int(1, 4);
+    farCar.visible = true;
+    farCar.active = true;
+    farCar.x = FAR_CAR_START_X;
+    farCar.y = FAR_CAR_BASE_Y + FlxG.random.float(-CAR_Y_RANDOM_JITTER, CAR_Y_RANDOM_JITTER);
+    if (farVariant == 2) farCar.y += 26;
+    if (farVariant == 3) farCar.y -= 18;
+    if (farVariant == 4) farCar.y -= 24;
+    farCar.angle = FlxG.random.float(0.5, 2.5);
+    farCar.scale.set(0.78, 0.78);
+    farCar.color = 0xFF7A7A7A;
+    farCar.alpha = 1.0;
+    farCar.flipX = false;
+    farCar.animation.play('car' + farVariant, true);
+
+    farCarsActive[index] = true;
+    farCarsSpeed[index] = FlxG.random.float(850, 1100);
+    farCarsSoundTriggered[index] = false;
+  }
+
+  function updateHairState(elapsed:Float):Void
+  {
+    if (gfHairPending)
+    {
+      gfHairDelayTimer -= elapsed;
+      if (gfHairDelayTimer <= 0)
+      {
+        gfHairPending = false;
+        gfHairBlowing = true;
+        gfHairTimer = 0.18;
+        playGfHairBlow();
+      }
+    }
+
+    if (gfHairTimer > 0)
+    {
+      gfHairTimer -= elapsed;
+      if (gfHairTimer <= 0 && gfHairBlowing)
+      {
+        gfHairBlowing = false;
+        playGfHairFall();
+      }
+    }
+
+    if (!gfHairPending && !gfHairBlowing && gfHairQueue > 0)
+    {
+      gfHairQueue -= 1;
+      gfHairPending = true;
+      gfHairDelayTimer = 0.5;
+    }
+  }
+
+  function updateTraffic(elapsed:Float):Void
+  {
+    if (nearSpawnCooldown > 0) nearSpawnCooldown -= elapsed;
+    if (farSpawnCooldown > 0) farSpawnCooldown -= elapsed;
+
+    if (mistBoost > 0)
+    {
+      mistBoost -= MIST_BOOST_DECAY * elapsed;
+      if (mistBoost < 0) mistBoost = 0;
+    }
+    applyMistVelocity();
+
+    updateHairState(elapsed);
+
+    for (i in 0...nearCars.length)
+    {
+      if (!nearCarsActive[i]) continue;
+
+      var nearCar = nearCars[i];
+      if (nearCar == null) continue;
+
+      nearCar.x -= nearCarsSpeed[i] * elapsed;
+
+      if (!nearCarsSoundTriggered[i] && nearCar.x <= NEAR_CAR_SOUND_X)
+      {
+        nearCarsSoundTriggered[i] = true;
+        playTrafficSound(0.65, 45);
+      }
+
+      if (!nearCarsHairTriggered[i] && nearCar.x <= NEAR_CAR_TRIGGER_X)
+      {
+        nearCarsHairTriggered[i] = true;
+        gfHairQueue += 1;
+      }
+
+      if (!nearCarsMistTriggered[i] && nearCar.x <= MIST_BOOST_TRIGGER_X)
+      {
+        nearCarsMistTriggered[i] = true;
+        triggerMistBoost(nearCarsSpeed[i]);
+      }
+
+      if (nearCar.x <= NEAR_CAR_END_X)
+      {
+        nearCarsActive[i] = false;
+        nearCar.visible = false;
+        nearCar.active = false;
+      }
+    }
+
+    for (i in 0...farCars.length)
+    {
+      if (!farCarsActive[i]) continue;
+
+      var farCar = farCars[i];
+      if (farCar == null) continue;
+
+      farCar.x += farCarsSpeed[i] * elapsed;
+
+      if (!farCarsSoundTriggered[i] && farCar.x >= FAR_CAR_SOUND_X)
+      {
+        farCarsSoundTriggered[i] = true;
+        playTrafficSound(0.12, 45);
+      }
+
+      if (farCar.x >= FAR_CAR_END_X)
+      {
+        farCarsActive[i] = false;
+        farCar.visible = false;
+        farCar.active = false;
+      }
+    }
+  }
+
+  function triggerMistBoost(carSpeed:Float):Void
+  {
+    var speedInfluence:Float = (carSpeed - 1350) * 0.08;
+    var impulse:Float = FlxG.random.float(90, 140) + speedInfluence;
+    mistBoost += impulse;
+    if (mistBoost > MIST_BOOST_MAX) mistBoost = MIST_BOOST_MAX;
+  }
+
+  function applyMistVelocity():Void
+  {
+    if (mistLayer != null) mistLayer.velocity.x = MIST1_BASE_VEL_X - mistBoost;
+    if (mistLayer2 != null) mistLayer2.velocity.x = MIST2_BASE_VEL_X - (mistBoost * 0.55);
+  }
+
+  function playTrafficSound(volume:Float, startTimeMs:Float):Void
+  {
+    var sound:FunkinSound = FunkinSound.load(Paths.soundRandom('carPass', 0, 1, 'week4'), volume, false, true, false, false, null, null, true);
+    if (sound != null) sound.play(false, startTimeMs);
+  }
+
+  function playGfHairBlow():Void
+  {
+    var gf = getGirlfriend();
+    if (gf == null) return;
+    try
+    {
+      gf.playAnimation('hairBlow');
+    }
+    catch (_:Dynamic) {}
+  }
+
+  function playGfHairFall():Void
+  {
+    var gf = getGirlfriend();
+    if (gf == null) return;
+    try
+    {
+      gf.playAnimation('hairFall');
+    }
+    catch (_:Dynamic) {}
+  }
+
+  function onBeatHit(event:SongTimeScriptEvent):Void
+  {
+    super.onBeatHit(event);
+    updateTrafficMode();
+    trySpawnTraffic(event.beat);
+  }
+
+  function updateTrafficMode():Void
+  {
+    if (trafficModeBeatsLeft <= 0)
+    {
+      trafficBurstMode = FlxG.random.bool(35);
+      trafficModeBeatsLeft = trafficBurstMode ? FlxG.random.int(4, 10) : FlxG.random.int(10, 24);
+    }
+    trafficModeBeatsLeft -= 1;
+  }
+
+  function onStepHit(event:SongTimeScriptEvent):Void
+  {
+    super.onStepHit(event);
+  }
+
+  function onUpdate(event:UpdateScriptEvent):Void
+  {
+    super.onUpdate(event);
+    if (trafficPaused) return;
+    updateTraffic(event.elapsed);
+  }
+
+  override function onPause(event:PauseScriptEvent):Void
+  {
+    super.onPause(event);
+    trafficPaused = true;
+  }
+
+  override function onResume(event:ScriptEvent):Void
+  {
+    super.onResume(event);
+    trafficPaused = false;
+  }
+
+  override function onSongRetry(event:ScriptEvent):Void
+  {
+    super.onSongRetry(event);
+    resetTraffic();
+  }
+
+  override function onSongEnd(event:ScriptEvent):Void
+  {
+    resetTraffic();
+    super.onSongEnd(event);
+  }
+
+  override function addCharacter(character:BaseCharacter, charType:CharacterType):Void
+  {
+    super.addCharacter(character, charType);
+    trace('Applied stage shader to ' + character.characterName);
+    switch (charType)
+    {
+      case CharacterType.BF:
+        character.shader = colorShaderBf;
+      case CharacterType.DAD:
+        character.shader = colorShaderDad;
+      case CharacterType.GF:
+        character.shader = colorShaderGf;
+    }
+  }
+}

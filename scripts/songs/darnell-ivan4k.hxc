@@ -1,0 +1,1026 @@
+import flixel.FlxG;
+import flixel.tweens.FlxTween;
+import flixel.tweens.FlxEase;
+import flixel.util.FlxTimer;
+import flixel.text.FlxText;
+import flixel.text.FlxTextBorderStyle;
+import funkin.audio.FunkinSound;
+import funkin.Conductor;
+import funkin.data.song.SongRegistry;
+import funkin.graphics.FunkinSprite;
+import funkin.play.PlayState;
+import funkin.play.character.CharacterDataParser;
+import funkin.play.character.CharacterType;
+import funkin.play.song.Song;
+import funkin.save.Save;
+
+class DarnellIvan4kMixSong extends Song
+{
+  var hasPlayedCutscene:Bool = false;
+  var introCutsceneRunning:Bool = false;
+  var cutsceneMusic:Null<FunkinSound>;
+  var cutsceneMusicStarted:Bool = false;
+  var cutsceneMusicGlobalFallback:Bool = false;
+  var cutsceneConductor:Null<Conductor>;
+
+  var randomCarBadEnd:Bool = false;
+  var opponentRemovedForSong:Bool = false;
+  var cutsceneToken:Int = 0;
+  var queueReversePissedOnCountdown:Bool = false;
+  var reversePissedCountdownTriggered:Bool = false;
+  var holdPissedForReverse:Bool = false;
+  var holdPissedPoseLocked:Bool = false;
+  var cutsceneSkipped:Bool = false;
+  var canSkipCutscene:Bool = false;
+  var cutsceneSkipLocked:Bool = false;
+  var skipText:Null<FlxText>;
+  var skipTextHideTimer:Null<FlxTimer>;
+
+  public function new()
+  {
+    super('darnell', { variation: 'ivan4k' });
+  }
+
+  public override function onCountdownStart(event:CountdownScriptEvent):Void
+  {
+    super.onCountdownStart(event);
+
+    if (PlayState.instance == null) return;
+
+    // Normal branch: at real countdown start, play reverse "pissed" from held pose.
+    if (queueReversePissedOnCountdown && !reversePissedCountdownTriggered && !randomCarBadEnd && PlayState.instance.currentStage != null)
+    {
+      reversePissedCountdownTriggered = true;
+      queueReversePissedOnCountdown = false;
+      // Small delay before reverse starts.
+      new FlxTimer().start(0.2, function(_)
+      {
+        if (PlayState.instance == null || PlayState.instance.currentStage == null) return;
+
+        var dad = PlayState.instance.currentStage.getDad();
+        if (dad != null)
+        {
+          try { dad.playAnimation('pissed', true, false, true); } catch (_:Dynamic) {}
+          try
+          {
+            if (dad.animation != null && dad.animation.curAnim != null)
+            {
+              dad.animation.curAnim.frameRate = Math.max(1, dad.animation.curAnim.frameRate * 0.8);
+            }
+          }
+          catch (_:Dynamic) {}
+        }
+
+        holdPissedForReverse = false;
+        holdPissedPoseLocked = false;
+      });
+    }
+
+    // Hard gate: never allow countdown to start while cutscene is active.
+    if (introCutsceneRunning || PlayState.instance.isInCutscene)
+    {
+      event.cancel();
+      return;
+    }
+
+    if (PlayState.instance.isChartingMode)
+    {
+      hasPlayedCutscene = true;
+      return;
+    }
+
+    if (PlayState.instance.currentVariation == 'ivan4k' && !hasPlayedCutscene)
+    {
+      hasPlayedCutscene = true;
+      event.cancel();
+
+      randomCarBadEnd = FlxG.random.bool(7);
+      if (randomCarBadEnd) startCarBadEndCutscene();
+      else startNormalIvan4kCutscene();
+    }
+  }
+
+  function startNormalIvan4kCutscene():Void
+  {
+    if (PlayState.instance == null || PlayState.instance.currentStage == null)
+    {
+      try { PlayState.instance.startCountdown(); } catch (_:Dynamic) {}
+      return;
+    }
+
+    cutsceneToken++;
+    introCutsceneRunning = true;
+    var localToken:Int = cutsceneToken;
+
+    PlayState.instance.disableKeys = false;
+    PlayState.instance.isInCutscene = true;
+    PlayState.instance.mayPauseGame = false;
+    PlayState.instance.camHUD.visible = false;
+    try { PlayState.instance.togglePauseButton(); } catch (_:Dynamic) {}
+
+    cutsceneMusic = null;
+    cutsceneMusicStarted = false;
+    cutsceneMusicGlobalFallback = false;
+    // Start immediately to avoid perceived audio delay.
+    startCutsceneMusic();
+    initCutsceneConductor();
+
+    var bf = PlayState.instance.currentStage.getBoyfriend();
+    var dad = PlayState.instance.currentStage.getDad();
+    var gf = PlayState.instance.currentStage.getGirlfriend();
+    if (bf == null || dad == null)
+    {
+      endCutsceneAndStartSong(false);
+      return;
+    }
+
+    var bfPos:Array<Float> = [bf.cameraFocusPoint.x, bf.cameraFocusPoint.y];
+    var dadPos:Array<Float> = [dad.cameraFocusPoint.x, dad.cameraFocusPoint.y];
+    var gfPos:Array<Float> = gf != null ? [gf.cameraFocusPoint.x, gf.cameraFocusPoint.y] : bfPos;
+
+    PlayState.instance.tweenCameraToPosition(dadPos[0] + 280, dadPos[1], 0);
+    PlayState.instance.tweenCameraZoom(1.15, 0, true);
+
+    cutsceneSkipped = false;
+    canSkipCutscene = false;
+    if (skipTextHideTimer != null)
+    {
+      skipTextHideTimer.cancel();
+      skipTextHideTimer = null;
+    }
+    skipText = new FlxText(0, 0, 0, 'Skip [ ' + PlayState.instance.controls.getDialogueNameFromToken("CUTSCENE_ADVANCE", true) + ' ]', 20);
+    skipText.setFormat(Paths.font('vcr.ttf'), 32, 0xFFFFFFFF, "right", FlxTextBorderStyle.OUTLINE, 0xFF000000);
+    skipText.scrollFactor.set();
+    skipText.borderSize = 2;
+    skipText.alpha = 0;
+    skipText.x = FlxG.width - 210;
+    skipText.y = FlxG.height - 50;
+    skipText.cameras = [PlayState.instance.camCutscene];
+    PlayState.instance.add(skipText);
+
+    new FlxTimer().start(0.01, function(_)
+    {
+      if (!isCutsceneTokenValid(localToken)) return;
+      PlayState.instance.tweenCameraToPosition(dadPos[0] + 200, dadPos[1], 0);
+      // Fast approach, then soft settle to avoid a harsh stop at X+0.
+      PlayState.instance.tweenCameraToPosition(dadPos[0] + 20, dadPos[1], 1.9);
+      PlayState.instance.tweenCameraZoom(1.03, 1.9, true);
+      new FlxTimer().start(1.9, function(__)
+      {
+        if (!isCutsceneTokenValid(localToken)) return;
+        PlayState.instance.tweenCameraToPosition(dadPos[0], dadPos[1], 0.7);
+        PlayState.instance.tweenCameraZoom(1.0, 0.7, true);
+      });
+    });
+
+    new FlxTimer().start(3.2, function(_)
+    {
+      if (!isCutsceneTokenValid(localToken)) return;
+      PlayState.instance.tweenCameraToPosition(bfPos[0] + 180, bfPos[1], 0);
+      PlayState.instance.tweenCameraZoom(1.15, 0, true);
+
+      new FlxTimer().start(0.01, function(__)
+      {
+        if (!isCutsceneTokenValid(localToken)) return;
+        PlayState.instance.tweenCameraToPosition(bfPos[0] + 100, bfPos[1], 0);
+        // Fast approach, then soft settle to avoid a harsh stop at X+0.
+        PlayState.instance.tweenCameraToPosition(bfPos[0] + 12, bfPos[1], 1.05);
+        PlayState.instance.tweenCameraZoom(1.03, 1.05, true);
+        new FlxTimer().start(1.05, function(___)
+        {
+          if (!isCutsceneTokenValid(localToken)) return;
+          PlayState.instance.tweenCameraToPosition(bfPos[0], bfPos[1], 0.45);
+          PlayState.instance.tweenCameraZoom(1.0, 0.45, true);
+        });
+      });
+    });
+
+    new FlxTimer().start(5.0, function(_)
+    {
+      if (!isCutsceneTokenValid(localToken)) return;
+      try { bf.playAnimation('hey', true, false); } catch (_e:Dynamic) {}
+      try { FunkinSound.playOnce(Paths.sound('cutscene/ivan4k-hey'), 1.0); } catch (_e2:Dynamic) {}
+
+      new FlxTimer().start(3.0, function(_)
+      {
+        if (!isCutsceneTokenValid(localToken)) return;
+        try { bf.playAnimation('idle', true, false); } catch (_e3:Dynamic) {}
+      });
+
+    });
+
+    new FlxTimer().start(6.6, function(_)
+    {
+      if (!isCutsceneTokenValid(localToken)) return;
+      try { dad.playAnimation('pissed', true, false); } catch (_e4:Dynamic) {}
+      holdPissedForReverse = true;
+      holdPissedPoseLocked = false;
+    });
+
+    new FlxTimer().start(5.71, function(_)
+    {
+      if (!isCutsceneTokenValid(localToken)) return;
+      PlayState.instance.tweenCameraToPosition(gfPos[0] + 120, gfPos[1], 0);
+      PlayState.instance.tweenCameraZoom(1.0, 0, true);
+      new FlxTimer().start(0.09, function(__)
+      {
+        if (!isCutsceneTokenValid(localToken)) return;
+        PlayState.instance.tweenCameraToPosition(dadPos[0] + 180, dadPos[1], 5.0);
+        PlayState.instance.tweenCameraZoom(0.7, 5.0, true);
+      });
+    });
+
+    // Match the simple, reliable timing used in your working examples.
+    new FlxTimer().start(11.0, function(_)
+    {
+      if (!isCutsceneTokenValid(localToken)) return;
+      endNormalCutscene();
+    });
+  }
+
+  function endNormalCutscene():Void
+  {
+    if (PlayState.instance == null || PlayState.instance.currentStage == null) return;
+    // Camera is already returning to final gameplay framing from 0:05.80.
+    // Keep end phase static so there is no extra drift right before countdown.
+    fadeOutCutsceneMusic(1.35);
+
+    new FlxTimer().start(1.5, function(_)
+    {
+      if (PlayState.instance == null) return;
+      stopCutsceneMusic();
+      PlayState.instance.camHUD.visible = true;
+      PlayState.instance.disableKeys = false;
+      PlayState.instance.isInCutscene = false;
+      introCutsceneRunning = false;
+      queueReversePissedOnCountdown = true;
+      reversePissedCountdownTriggered = false;
+      PlayState.instance.startCountdown();
+      try { PlayState.instance.togglePauseButton(true); } catch (_e:Dynamic) {}
+      PlayState.instance.mayPauseGame = true;
+    });
+  }
+
+  function startCarBadEndCutscene():Void
+  {
+    if (PlayState.instance == null || PlayState.instance.currentStage == null)
+    {
+      try { PlayState.instance.startCountdown(); } catch (_:Dynamic) {}
+      return;
+    }
+
+    cutsceneToken++;
+    introCutsceneRunning = true;
+    var localToken:Int = cutsceneToken;
+
+    PlayState.instance.disableKeys = false;
+    PlayState.instance.isInCutscene = true;
+    PlayState.instance.mayPauseGame = false;
+    PlayState.instance.camHUD.visible = false;
+    try { PlayState.instance.togglePauseButton(); } catch (_:Dynamic) {}
+
+    cutsceneMusic = null;
+    cutsceneMusicStarted = false;
+    cutsceneMusicGlobalFallback = false;
+    // Keep the same cutscene music in bad branch too.
+    startCutsceneMusic();
+    initCutsceneConductor();
+
+    var bf = PlayState.instance.currentStage.getBoyfriend();
+    var dad = PlayState.instance.currentStage.getDad();
+    var gf = PlayState.instance.currentStage.getGirlfriend();
+    if (bf == null || dad == null)
+    {
+      endCutsceneAndStartSong(false);
+      return;
+    }
+
+    var bfPos:Array<Float> = [bf.cameraFocusPoint.x, bf.cameraFocusPoint.y];
+    var dadPos:Array<Float> = [dad.cameraFocusPoint.x, dad.cameraFocusPoint.y];
+    var gfPos:Array<Float> = gf != null ? [gf.cameraFocusPoint.x, gf.cameraFocusPoint.y] : bfPos;
+
+    PlayState.instance.tweenCameraToPosition(dadPos[0] + 280, dadPos[1], 0);
+    PlayState.instance.tweenCameraZoom(1.15, 0, true);
+
+    cutsceneSkipped = false;
+    canSkipCutscene = false;
+    if (skipTextHideTimer != null)
+    {
+      skipTextHideTimer.cancel();
+      skipTextHideTimer = null;
+    }
+    skipText = new FlxText(0, 0, 0, 'Skip [ ' + PlayState.instance.controls.getDialogueNameFromToken("CUTSCENE_ADVANCE", true) + ' ]', 20);
+    skipText.setFormat(Paths.font('vcr.ttf'), 32, 0xFFFFFFFF, "right", FlxTextBorderStyle.OUTLINE, 0xFF000000);
+    skipText.scrollFactor.set();
+    skipText.borderSize = 2;
+    skipText.alpha = 0;
+    skipText.x = FlxG.width - 210;
+    skipText.y = FlxG.height - 50;
+    skipText.cameras = [PlayState.instance.camCutscene];
+    PlayState.instance.add(skipText);
+
+    new FlxTimer().start(0.01, function(_)
+    {
+      if (!isCutsceneTokenValid(localToken)) return;
+      PlayState.instance.tweenCameraToPosition(dadPos[0] + 200, dadPos[1], 0);
+      // Fast approach, then soft settle to avoid a harsh stop at X+0.
+      PlayState.instance.tweenCameraToPosition(dadPos[0] + 20, dadPos[1], 1.9);
+      PlayState.instance.tweenCameraZoom(1.03, 1.9, true);
+      new FlxTimer().start(1.9, function(__)
+      {
+        if (!isCutsceneTokenValid(localToken)) return;
+        PlayState.instance.tweenCameraToPosition(dadPos[0], dadPos[1], 0.7);
+        PlayState.instance.tweenCameraZoom(1.0, 0.7, true);
+      });
+    });
+
+    new FlxTimer().start(3.2, function(_)
+    {
+      if (!isCutsceneTokenValid(localToken)) return;
+      PlayState.instance.tweenCameraToPosition(bfPos[0] + 180, bfPos[1], 0);
+      PlayState.instance.tweenCameraZoom(1.15, 0, true);
+
+      new FlxTimer().start(0.01, function(__)
+      {
+        if (!isCutsceneTokenValid(localToken)) return;
+        PlayState.instance.tweenCameraToPosition(bfPos[0] + 100, bfPos[1], 0);
+        // Fast approach, then soft settle to avoid a harsh stop at X+0.
+        PlayState.instance.tweenCameraToPosition(bfPos[0] + 12, bfPos[1], 1.05);
+        PlayState.instance.tweenCameraZoom(1.03, 1.05, true);
+        new FlxTimer().start(1.05, function(___)
+        {
+          if (!isCutsceneTokenValid(localToken)) return;
+          PlayState.instance.tweenCameraToPosition(bfPos[0], bfPos[1], 0.45);
+          PlayState.instance.tweenCameraZoom(1.0, 0.45, true);
+        });
+      });
+    });
+
+    // Fake normal intro in bad branch too, so the rare event is less obvious.
+    new FlxTimer().start(5.0, function(_)
+    {
+      if (!isCutsceneTokenValid(localToken)) return;
+      try { bf.playAnimation('hey', true, false); } catch (_e:Dynamic) {}
+      try { FunkinSound.playOnce(Paths.sound('cutscene/ivan4k-hey'), 1.0); } catch (_e2:Dynamic) {}
+
+      new FlxTimer().start(3.0, function(_)
+      {
+        if (!isCutsceneTokenValid(localToken)) return;
+        try { bf.playAnimation('idle', true, false); } catch (_e3:Dynamic) {}
+      });
+
+    });
+
+    new FlxTimer().start(6.6, function(_)
+    {
+      if (!isCutsceneTokenValid(localToken)) return;
+      try { dad.playAnimation('pissed', true, false); } catch (_e4:Dynamic) {}
+    });
+
+    // Block skip after 7s — car sequence is about to start, skipping would break physics.
+    new FlxTimer().start(7.0, function(_)
+    {
+      if (!isCutsceneTokenValid(localToken)) return;
+      cutsceneSkipLocked = true;
+      canSkipCutscene = false;
+      if (skipText != null)
+      {
+        FlxTween.tween(skipText, {alpha: 0}, 0.3, {ease: FlxEase.quadOut});
+      }
+    });
+
+    new FlxTimer().start(5.71, function(_)
+    {
+      if (!isCutsceneTokenValid(localToken)) return;
+      PlayState.instance.tweenCameraToPosition(gfPos[0] + 120, gfPos[1], 0);
+      PlayState.instance.tweenCameraZoom(1.0, 0, true);
+      new FlxTimer().start(0.09, function(__)
+      {
+        if (!isCutsceneTokenValid(localToken)) return;
+        PlayState.instance.tweenCameraToPosition(dadPos[0] + 180, dadPos[1], 5.0);
+        PlayState.instance.tweenCameraZoom(0.7, 5.0, true);
+      });
+    });
+
+    // Car enters after the fake normal intro.
+    new FlxTimer().start(9.0, function(_)
+    {
+      if (!isCutsceneTokenValid(localToken)) return;
+
+      // Player jumps a bit later when the car is already passing, holds there, then returns.
+      var bfStartY:Float = bf.y;
+      new FlxTimer().start(0.35, function(__)
+      {
+        if (!isCutsceneTokenValid(localToken)) return;
+        try { bf.playAnimation('dodge', true, true); } catch (_:Dynamic) {}
+        FlxTween.tween(bf, {y: bfStartY - 55}, 0.08, {ease: FlxEase.quadOut});
+
+        new FlxTimer().start(3.0, function(__2)
+        {
+          if (!isCutsceneTokenValid(localToken)) return;
+          FlxTween.tween(bf, {y: bfStartY}, 0.18, {ease: FlxEase.quadIn});
+        });
+      });
+
+      var car:FunkinSprite = FunkinSprite.createSparrow(0, 0, 'phillyStreets/ivan4k/phillyCars');
+      car.animation.addByPrefix('car1', 'car1', 24, false);
+      car.animation.addByPrefix('car2', 'car2', 24, false);
+      car.animation.addByPrefix('car3', 'car3', 24, false);
+      car.animation.addByPrefix('car4', 'car4', 24, false);
+      var idx:Int = FlxG.random.int(1, 4);
+      car.animation.play('car' + idx, true);
+      car.scale.set(2.48, 2.48);
+      car.flipX = true;
+      car.updateHitbox();
+      car.y = dad.y + 120;
+      if (idx == 1) car.y += 95; // car10000 lower
+      else if (idx == 2) car.y += 120; // car20000 lower
+      car.x = bf.x + 2200;
+      car.zIndex = dad.zIndex + 20;
+      PlayState.instance.currentStage.add(car);
+      PlayState.instance.currentStage.refresh();
+
+      try { FunkinSound.playOnce(Paths.sound('cutscene/phillyCars-ivan4k', 'weekend1'), 1.0); } catch (_:Dynamic) {}
+      FlxTween.tween(car, {x: dad.x - 1800}, 1.6, {ease: FlxEase.linear});
+      applyCarSlowMotionAudio();
+
+      new FlxTimer().start(0.95, function(___)
+      {
+        if (!isCutsceneTokenValid(localToken)) return;
+        try { FunkinSound.playOnce(Paths.sound('cutscene/phillyCarsBadEnd-ivan4k', 'weekend1'), 1.0); } catch (_e:Dynamic) {}
+        try { PlayState.instance.camGame.shake(0.015, 0.28); } catch (_e2:Dynamic) {}
+        try { PlayState.instance.camHUD.shake(0.006, 0.22); } catch (_e3:Dynamic) {}
+        playBadEndHitFlash();
+
+        try
+        {
+          dad.velocity.x = -2200;
+          dad.velocity.y = -220;
+          dad.acceleration.y = 900;
+        }
+        catch (_e4:Dynamic)
+        {
+          dad.x -= 2600;
+        }
+
+        hitSpraycanPileWithCar();
+      });
+
+      new FlxTimer().start(2.75, function(___)
+      {
+        if (!isCutsceneTokenValid(localToken)) return;
+        opponentRemovedForSong = true;
+        endCutsceneAndStartSong(true);
+      });
+    });
+  }
+
+  function endCutsceneAndStartSong(removeOpponent:Bool):Void
+  {
+    cutsceneConductor = null;
+
+    if (PlayState.instance == null || PlayState.instance.currentStage == null) return;
+    var endDelay:Float = removeOpponent ? 1.25 : 0.9;
+
+    if (!removeOpponent)
+    {
+      var dad = PlayState.instance.currentStage.getDad();
+      var dadPos:Array<Float> = dad != null ? [dad.cameraFocusPoint.x, dad.cameraFocusPoint.y] : [0, 0];
+      PlayState.instance.tweenCameraToPosition(dadPos[0] + 180, dadPos[1], 0.9);
+      PlayState.instance.tweenCameraZoom(0.7, 0.9, true);
+    }
+    else
+    {
+      // Softer exit in bad ending branch.
+      try { PlayState.instance.tweenCameraZoom(0.7, 1.2, true); } catch (_:Dynamic) {}
+    }
+
+    new FlxTimer().start(endDelay, function(_)
+    {
+      if (removeOpponent)
+      {
+        applyOpponentRemovedMode();
+        applyScaredPlayerSprite();
+      }
+
+      PlayState.instance.isInCutscene = false;
+      PlayState.instance.camHUD.visible = true;
+      PlayState.instance.disableKeys = false;
+      introCutsceneRunning = false;
+      if (skipText != null)
+      {
+        try { PlayState.instance.remove(skipText, true); } catch (_:Dynamic) {}
+        try { skipText.destroy(); } catch (_:Dynamic) {}
+        skipText = null;
+      }
+      smoothStopCutsceneMusic();
+      new FlxTimer().start(0.28, function(__)
+      {
+        if (PlayState.instance == null) return;
+        PlayState.instance.startCountdown();
+      });
+      try { PlayState.instance.togglePauseButton(true); } catch (_:Dynamic) {}
+      PlayState.instance.isInCutscene = false;
+      PlayState.instance.mayPauseGame = true;
+    });
+  }
+
+  function hitSpraycanPileWithCar():Void
+  {
+    if (PlayState.instance == null || PlayState.instance.currentStage == null) return;
+
+    var spraycanPile = PlayState.instance.currentStage.getNamedProp('spraycanPile');
+    if (spraycanPile == null) return;
+
+    try { spraycanPile.visible = true; } catch (_:Dynamic) {}
+    try { spraycanPile.active = true; } catch (_:Dynamic) {}
+    try
+    {
+      spraycanPile.velocity.x = -2050;
+      spraycanPile.velocity.y = -260;
+      spraycanPile.acceleration.y = 900;
+      spraycanPile.angularVelocity = -320;
+    }
+    catch (_:Dynamic)
+    {
+      // Fallback if velocity fields are not available.
+      try { FlxTween.tween(spraycanPile, {x: spraycanPile.x - 1850, y: spraycanPile.y - 180}, 0.45, {ease: FlxEase.quadOut}); } catch (_2:Dynamic) {}
+      try { FlxTween.tween(spraycanPile, {y: spraycanPile.y + 900}, 0.85, {startDelay: 0.45, ease: FlxEase.quadIn}); } catch (_3:Dynamic) {}
+    }
+  }
+
+  function playBadEndHitFlash():Void
+  {
+    if (PlayState.instance == null) return;
+    new FlxTimer().start(0.2, function(_)
+    {
+      if (PlayState.instance == null) return;
+
+      var darkOverlay:FunkinSprite = new FunkinSprite(0, 0);
+      darkOverlay.makeSolidColor(FlxG.width, FlxG.height, 0xFF000000);
+      darkOverlay.scrollFactor.set(0, 0);
+      darkOverlay.cameras = [PlayState.instance.camCutscene];
+      darkOverlay.zIndex = 99999;
+      darkOverlay.alpha = 1.0; // instant full black hit
+      PlayState.instance.add(darkOverlay);
+      PlayState.instance.refresh();
+
+      // Hold dark for a moment, then fade out smoothly.
+      new FlxTimer().start(1.0, function(__)
+      {
+        try
+        {
+          FlxTween.tween(darkOverlay, {alpha: 0}, 0.55,
+            {
+              ease: FlxEase.sineOut,
+              onComplete: function(___)
+              {
+                if (PlayState.instance != null) PlayState.instance.remove(darkOverlay, true);
+                darkOverlay.destroy();
+              }
+            });
+        }
+        catch (_e:Dynamic)
+        {
+          if (PlayState.instance != null) PlayState.instance.remove(darkOverlay, true);
+          darkOverlay.destroy();
+        }
+      });
+    });
+  }
+
+  function applyOpponentRemovedMode():Void
+  {
+    if (PlayState.instance == null || PlayState.instance.currentStage == null) return;
+
+    var dad = PlayState.instance.currentStage.getDad();
+    if (dad != null)
+    {
+      try { dad.visible = false; } catch (_:Dynamic) {}
+      try { dad.alpha = 0; } catch (_:Dynamic) {}
+      try { dad.active = false; } catch (_:Dynamic) {}
+      // Keep dad at stage position, otherwise camera focus events can fly to offscreen coords.
+      try
+      {
+        var bf = PlayState.instance.currentStage.getBoyfriend();
+        if (bf != null)
+        {
+          dad.cameraFocusPoint.x = bf.cameraFocusPoint.x;
+          dad.cameraFocusPoint.y = bf.cameraFocusPoint.y;
+        }
+      }
+      catch (_:Dynamic) {}
+    }
+
+    try { PlayState.instance.opponentVocalsVolume = 0; } catch (_:Dynamic) {}
+    try { if (PlayState.instance.vocals != null) PlayState.instance.vocals.opponentVolume = 0; } catch (_:Dynamic) {}
+  }
+
+  function initCutsceneConductor():Void
+  {
+    cutsceneConductor = new Conductor();
+
+    var songMusicData:Null<SongMusicData> = SongRegistry.instance.parseMusicData('darnellCanCutscene');
+    if (songMusicData != null)
+    {
+      cutsceneConductor.mapTimeChanges(songMusicData.timeChanges);
+    }
+
+    cutsceneConductor.onBeatHit.add(onCutsceneBeatHit);
+  }
+
+  function onCutsceneBeatHit():Void
+  {
+    if (PlayState.instance == null || PlayState.instance.currentStage == null) return;
+
+    var dad = PlayState.instance.currentStage.getDad();
+    if (dad != null && !holdPissedForReverse)
+    {
+      var dadAnim:String = '';
+      var dadFinished:Bool = false;
+      try { dadAnim = dad.getCurrentAnimation(); } catch (_:Dynamic) {}
+      try { dadFinished = dad.isAnimationFinished(); } catch (_:Dynamic) {}
+      if (dadFinished && dadAnim != 'pissed')
+      {
+        try { dad.playAnimation('idle', true, false); } catch (_:Dynamic) {}
+      }
+    }
+
+    var bf = PlayState.instance.currentStage.getBoyfriend();
+    if (bf != null)
+    {
+      var bfAnim:String = '';
+      var bfFinished:Bool = false;
+      try { bfAnim = bf.getCurrentAnimation(); } catch (_:Dynamic) {}
+      try { bfFinished = bf.isAnimationFinished(); } catch (_:Dynamic) {}
+      if (bfFinished && bfAnim != 'hey' && bfAnim != 'dodge')
+      {
+        try { bf.playAnimation('idle', true, false); } catch (_:Dynamic) {}
+      }
+    }
+
+    var gf = PlayState.instance.currentStage.getGirlfriend();
+    if (gf != null)
+    {
+      var gfFinished:Bool = false;
+      try { gfFinished = gf.isAnimationFinished(); } catch (_:Dynamic) {}
+      if (gfFinished)
+      {
+        try { gf.dance(true); } catch (_:Dynamic) {}
+      }
+    }
+  }
+
+  function lockPissedLastFrame(dad:Dynamic):Void
+  {
+    if (dad == null) return;
+    try
+    {
+      if (dad.animation == null || dad.animation.curAnim == null) return;
+      var cur = dad.animation.curAnim;
+      if (cur.numFrames > 0)
+      {
+        cur.curFrame = cur.numFrames - 1;
+        cur.paused = true;
+      }
+    }
+    catch (_:Dynamic) {}
+  }
+
+  function startCutsceneMusic():Void
+  {
+    if (cutsceneMusicStarted) return;
+    cutsceneMusicGlobalFallback = false;
+    if (cutsceneMusic == null) cutsceneMusic = loadCutsceneMusicFlexible();
+    if (cutsceneMusic != null)
+    {
+      try { cutsceneMusic.volume = 1; } catch (_:Dynamic) {}
+      try { cutsceneMusic.play(false); } catch (_:Dynamic) {}
+      cutsceneMusicStarted = true;
+      return;
+    }
+
+    // 2hot-like fallback: use global music channel if FunkinSound.load fails.
+    try { FlxG.sound.playMusic(Paths.music("darnellCanCutscene-ivan4k"), 1.0, false); cutsceneMusicGlobalFallback = true; cutsceneMusicStarted = true; return; } catch (_:Dynamic) {}
+    try { FlxG.sound.playMusic(Paths.music("darnellCanCutscene-ivan4k", "weekend1"), 1.0, false); cutsceneMusicGlobalFallback = true; cutsceneMusicStarted = true; return; } catch (_2:Dynamic) {}
+    try { FlxG.sound.playMusic(Paths.music("darnellCanCutscene/darnellCanCutscene-ivan4k", "weekend1"), 1.0, false); cutsceneMusicGlobalFallback = true; cutsceneMusicStarted = true; return; } catch (_3:Dynamic) {}
+  }
+
+  function applyCarSlowMotionAudio():Void
+  {
+    // Slowdown right when the car scene starts and keep it until cutscene music stops.
+    if (cutsceneMusic != null)
+    {
+      try { cutsceneMusic.pitch = 0.62; } catch (_:Dynamic) {}
+      try { cutsceneMusic.speed = 0.62; } catch (_:Dynamic) {}
+      try { cutsceneMusic.rate = 0.62; } catch (_:Dynamic) {}
+    }
+
+    if (cutsceneMusicGlobalFallback && FlxG.sound.music != null)
+    {
+      try { FlxG.sound.music.pitch = 0.62; } catch (_:Dynamic) {}
+      try { FlxG.sound.music.speed = 0.62; } catch (_:Dynamic) {}
+      try { FlxG.sound.music.rate = 0.62; } catch (_:Dynamic) {}
+    }
+  }
+
+  function loadCutsceneMusicFlexible():Null<FunkinSound>
+  {
+    // Use only a controllable FunkinSound instance (no playOnce fallback),
+    // so countdown timing and slowdown stay stable.
+    try { return FunkinSound.load(Paths.music("darnellCanCutscene/darnellCanCutscene-ivan4k", "weekend1"), true); } catch (_0:Dynamic) {}
+    try { return FunkinSound.load(Paths.music("darnellCanCutscene/darnellCanCutscene-ivan4k"), true); } catch (_1:Dynamic) {}
+    try { return FunkinSound.load(Paths.music("darnellCanCutscene-ivan4k", "weekend1"), true); } catch (_2:Dynamic) {}
+    try { return FunkinSound.load(Paths.music("darnellCanCutscene-ivan4k"), true); } catch (_3:Dynamic) {}
+    try { return FunkinSound.load(Paths.sound("cutscene/introivan4k"), true); } catch (_4:Dynamic) {}
+    try { return FunkinSound.load(Paths.sound("cutscene/darnellCanCutscene-ivan4k"), true); } catch (_5:Dynamic) {}
+    return null;
+  }
+
+  function stopCutsceneMusic():Void
+  {
+    if (cutsceneMusic != null) cutsceneMusic.stop();
+    if (cutsceneMusicGlobalFallback && FlxG.sound.music != null) FlxG.sound.music.stop();
+    cutsceneMusic = null;
+    cutsceneMusicStarted = false;
+    cutsceneMusicGlobalFallback = false;
+  }
+
+  function fadeOutCutsceneMusic(duration:Float):Void
+  {
+    if (duration <= 0)
+    {
+      stopCutsceneMusic();
+      return;
+    }
+
+    if (cutsceneMusic != null)
+    {
+      try
+      {
+        FlxTween.cancelTweensOf(cutsceneMusic);
+        FlxTween.tween(cutsceneMusic, {volume: 0}, duration, {ease: FlxEase.sineOut});
+      }
+      catch (_:Dynamic) {}
+    }
+
+    if (cutsceneMusicGlobalFallback && FlxG.sound.music != null)
+    {
+      try
+      {
+        FlxTween.cancelTweensOf(FlxG.sound.music);
+        FlxTween.tween(FlxG.sound.music, {volume: 0}, duration, {ease: FlxEase.sineOut});
+      }
+      catch (_:Dynamic) {}
+    }
+  }
+
+  function smoothStopCutsceneMusic():Void
+  {
+    if (cutsceneMusic != null) { try { cutsceneMusic.volume = 0; } catch (_:Dynamic) {} }
+    if (cutsceneMusicGlobalFallback && FlxG.sound.music != null) { try { FlxG.sound.music.volume = 0; } catch (_:Dynamic) {} }
+    new FlxTimer().start(0.02, function(_) { stopCutsceneMusic(); });
+  }
+
+  function applyScaredPlayerSprite():Void
+  {
+    if (PlayState.instance == null || PlayState.instance.currentStage == null) return;
+
+    var stage = PlayState.instance.currentStage;
+    var oldBf = stage.getBoyfriend();
+    if (oldBf == null) return;
+
+    var scaredBf = CharacterDataParser.fetchCharacter('ivan4k-scared');
+    if (scaredBf == null) return;
+
+    // Remove current BF from stage and spawn scared variant.
+    var removedBf = stage.getBoyfriend(true);
+    try { if (removedBf != null) removedBf.destroy(); } catch (_:Dynamic) {}
+
+    stage.addCharacter(scaredBf, CharacterType.BF);
+    // Keep the stage-driven position of ivan4k-scared.
+    // Do not copy x/y from previous BF; different character offsets can shift incorrectly.
+    try { scaredBf.playAnimation('idle', true, false); } catch (_:Dynamic) {}
+    stage.refresh();
+  }
+
+  function isCutsceneTokenValid(localToken:Int):Bool
+  {
+    if (localToken != cutsceneToken) return false;
+    if (PlayState.instance == null || PlayState.instance.currentStage == null) return false;
+    return PlayState.instance.isInCutscene;
+  }
+
+function skipCutscene():Void
+  {
+    if (!introCutsceneRunning || cutsceneSkipped) return;
+    cutsceneSkipped = true;
+    canSkipCutscene = false;
+    cutsceneSkipLocked = false;
+    if (skipTextHideTimer != null)
+    {
+      skipTextHideTimer.cancel();
+      skipTextHideTimer = null;
+    }
+    cutsceneToken++;
+    introCutsceneRunning = false;
+
+    if (PlayState.instance == null) return;
+
+    try { PlayState.instance.camCutscene.fade(0xFF000000, 0.4, false, null, true); } catch (_:Dynamic) {}
+    if (cutsceneMusic != null) try { cutsceneMusic.fadeOut(0.4, 0); } catch (_:Dynamic) {}
+    if (cutsceneMusicGlobalFallback && FlxG.sound.music != null) try { FlxG.sound.music.fadeOut(0.4, 0); } catch (_:Dynamic) {}
+
+    new FlxTimer().start(0.4, function(_)
+    {
+      if (PlayState.instance == null) return;
+
+      try { PlayState.instance.camCutscene.fade(0xFF000000, 0.4, true, null, true); } catch (_:Dynamic) {}
+
+      stopCutsceneMusic();
+      cutsceneConductor = null;
+
+      PlayState.instance.isInCutscene = false;
+      PlayState.instance.disableKeys = false;
+      PlayState.instance.camHUD.visible = true;
+      PlayState.instance.mayPauseGame = true;
+
+      randomCarBadEnd = false;
+      opponentRemovedForSong = false;
+      queueReversePissedOnCountdown = false;
+      reversePissedCountdownTriggered = false;
+      holdPissedForReverse = false;
+      holdPissedPoseLocked = false;
+
+      if (skipText != null)
+      {
+        try { PlayState.instance.remove(skipText, true); } catch (_:Dynamic) {}
+        try { skipText.destroy(); } catch (_:Dynamic) {}
+        skipText = null;
+      }
+
+      try { PlayState.instance.togglePauseButton(true); } catch (_:Dynamic) {}
+      try { PlayState.instance.tweenCameraZoom(0.7, 0.3, true); } catch (_:Dynamic) {}
+
+      PlayState.instance.startCountdown();
+    });
+  }
+
+  public override function onSongRetry(event:ScriptEvent):Void
+  {
+    super.onSongRetry(event);
+    hasPlayedCutscene = true;
+    introCutsceneRunning = false;
+    cutsceneToken++;
+    queueReversePissedOnCountdown = false;
+    reversePissedCountdownTriggered = false;
+    holdPissedForReverse = false;
+    holdPissedPoseLocked = false;
+    stopCutsceneMusic();
+    cutsceneSkipped = false;
+    canSkipCutscene = false;
+    cutsceneSkipLocked = false;
+    if (skipText != null) { try { PlayState.instance.remove(skipText, true); } catch (_:Dynamic) {} try { skipText.destroy(); } catch (_:Dynamic) {} skipText = null; }
+  }
+
+  public override function onCreate(event:ScriptEvent):Void
+  {
+    super.onCreate(event);
+    
+    // Preload cutscene audio assets to avoid runtime lag and desync on weaker devices
+    try { Paths.sound('cutscene/ivan4k-hey'); } catch (_:Dynamic) {}
+    try { Paths.sound('cutscene/phillyCars-ivan4k', 'weekend1'); } catch (_:Dynamic) {}
+    try { Paths.sound('cutscene/phillyCarsBadEnd-ivan4k', 'weekend1'); } catch (_:Dynamic) {}
+    try { Paths.music('darnellCanCutscene/darnellCanCutscene-ivan4k', 'weekend1'); } catch (_:Dynamic) {}
+
+    hasPlayedCutscene = false;
+    introCutsceneRunning = false;
+    randomCarBadEnd = false;
+    opponentRemovedForSong = false;
+    cutsceneToken++;
+    queueReversePissedOnCountdown = false;
+    reversePissedCountdownTriggered = false;
+    holdPissedForReverse = false;
+    holdPissedPoseLocked = false;
+    stopCutsceneMusic();
+    cutsceneSkipped = false;
+    canSkipCutscene = false;
+    cutsceneSkipLocked = false;
+    if (skipText != null) { try { PlayState.instance.remove(skipText, true); } catch (_:Dynamic) {} try { skipText.destroy(); } catch (_:Dynamic) {} skipText = null; }
+  }
+
+  public override function onUpdate(event:UpdateScriptEvent):Void
+  {
+    super.onUpdate(event);
+
+    if (holdPissedForReverse && PlayState.instance != null && PlayState.instance.currentStage != null && !randomCarBadEnd)
+    {
+      var dad = PlayState.instance.currentStage.getDad();
+      if (dad != null)
+      {
+        if (!holdPissedPoseLocked)
+        {
+          var dadAnim:String = '';
+          var dadFinished:Bool = false;
+          try { dadAnim = dad.getCurrentAnimation(); } catch (_:Dynamic) {}
+          try { dadFinished = dad.isAnimationFinished(); } catch (_:Dynamic) {}
+
+          if (dadAnim == 'pissed' && dadFinished)
+          {
+            holdPissedPoseLocked = true;
+            lockPissedLastFrame(dad);
+          }
+        }
+        else
+        {
+          var dadAnimLocked:String = '';
+          try { dadAnimLocked = dad.getCurrentAnimation(); } catch (_:Dynamic) {}
+          if (dadAnimLocked != 'pissed')
+          {
+            try { dad.playAnimation('pissed', true, false); } catch (_:Dynamic) {}
+          }
+          lockPissedLastFrame(dad);
+        }
+      }
+    }
+
+    if (cutsceneConductor != null)
+    {
+      if (cutsceneMusic != null)
+      {
+        cutsceneConductor.update(cutsceneMusic.time);
+      }
+      else if (cutsceneMusicGlobalFallback && FlxG.sound.music != null)
+      {
+        cutsceneConductor.update(FlxG.sound.music.time);
+      }
+    }
+
+    if (!cutsceneSkipped && !cutsceneSkipLocked && introCutsceneRunning && PlayState.instance != null && PlayState.instance.controls != null)
+    {
+      if (PlayState.instance.controls.CUTSCENE_ADVANCE)
+      {
+        if (!canSkipCutscene)
+        {
+          if (skipText != null)
+          {
+            FlxTween.tween(skipText, {alpha: 1}, 0.5, {ease: FlxEase.quadOut});
+            new FlxTimer().start(0.5, function(_) { if (!cutsceneSkipLocked) canSkipCutscene = true; });
+
+            // Auto-hide the hint after 5s if the player never confirmed the skip.
+            if (skipTextHideTimer != null) skipTextHideTimer.cancel();
+            skipTextHideTimer = new FlxTimer().start(5, function(_)
+            {
+              skipTextHideTimer = null;
+              if (!cutsceneSkipped && canSkipCutscene)
+              {
+                canSkipCutscene = false;
+                if (skipText != null)
+                {
+                  try { FlxTween.cancelTweensOf(skipText); } catch (_:Dynamic) {}
+                  try { FlxTween.tween(skipText, {alpha: 0}, 0.5, {ease: FlxEase.quadOut}); } catch (_:Dynamic) {}
+                }
+              }
+            });
+          }
+        }
+      }
+      if (PlayState.instance.controls.CUTSCENE_ADVANCE && canSkipCutscene)
+      {
+        skipCutscene();
+      }
+    }
+
+    if (opponentRemovedForSong)
+    {
+      applyOpponentRemovedMode();
+    }
+  }
+
+  public override function onNoteHit(event:HitNoteScriptEvent):Void
+  {
+    super.onNoteHit(event);
+
+    // In bad ending mode, opponent notes should pass by and not be auto-hit.
+    if (!opponentRemovedForSong) return;
+    if (event == null || event.note == null || event.note.noteData == null) return;
+
+    var strumlineIndex:Int = 0;
+    try { strumlineIndex = event.note.noteData.getStrumlineIndex(); } catch (_:Dynamic) { strumlineIndex = 0; }
+    if (strumlineIndex > 0)
+    {
+      event.cancelEvent();
+    }
+  }
+
+  public override function isSongNew(currentDifficulty:String, currentVariation:String):Bool
+  {
+    if (currentVariation == 'ivan4k')
+    {
+      var beaten:Bool = Save.instance.hasBeatenSong(this.id, null, this.variation);
+      return !beaten;
+    }
+
+    return false;
+  }
+}

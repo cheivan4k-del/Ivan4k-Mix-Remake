@@ -1,0 +1,27 @@
+{
+  "version": "2.2.4",
+  "songName": "Cocoa (Ivan4k Mix)",
+  "artist": "JamSkrimer",
+  "charter": "Tarmich + Ivan4k",
+  "playData": {
+    "difficulties": ["easy", "normal", "hard"],
+    "characters": {
+      "player": "ivan4k-christmas",
+      "girlfriend": "darina-speaker-christmas",
+      "opponent": "parents-christmas",
+      "instrumental": "ivan4k",
+      "altInstrumentals": []
+    },
+    "stage": "mallXmasIvan4k",
+    "noteStyle": "funkin-ivan4k",
+    "album": "Ivan4kMix2",
+    "ratings": { "easy": 3, "normal": 4, "hard": 5 },
+    "previewStart": 0,
+    "previewEnd": 15000
+  },
+  "generatedBy": "Friday Night Funkin'",
+  "timeFormat": "ms",
+  "timeChanges": [
+    { "t": 0, "b": 0, "bpm": 87, "n": 4, "d": 4, "bt": [4, 4, 4, 4] }
+  ]
+}

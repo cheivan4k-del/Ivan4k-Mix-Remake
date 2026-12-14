@@ -1,0 +1,72 @@
+import funkin.play.character.MultiAnimateAtlasCharacter;
+import flixel.FlxG;
+import flixel.util.FlxTimer;
+import funkin.play.PlayState;
+import funkin.play.PauseSubState;
+import funkin.graphics.FunkinSprite;
+import funkin.play.character.CharacterType;
+import funkin.play.GameOverSubState;
+import StringTools;
+
+class ivan4kCharacter extends MultiAnimateAtlasCharacter
+{
+	function new()
+	{
+		super('ivan4k');
+	}
+
+	function onCreate(event:ScriptEvent)
+	{
+		super.onCreate(event);
+		
+		GameOverSubState.musicSuffix = '-ivan4k';
+		GameOverSubState.blueBallSuffix = '-ivan4k';
+
+		PauseSubState.musicSuffix = '-ivan4k';
+	}
+
+	function playAnimation(name:String, restart:Bool, ignoreOther:Bool) {
+		super.playAnimation(name, restart, ignoreOther);
+	}
+
+	override function onGameOver(event:ScriptEvent):Void {
+		super.onGameOver(event);
+	}
+
+	override function onSongRetry(event:ScriptEvent):Void {
+		super.onSongRetry(event);
+
+		// Don't let these pile up.
+
+		// Reset to standard death animation.
+		GameOverSubState.musicSuffix = '-ivan4k';
+		GameOverSubState.blueBallSuffix = '-ivan4k';
+
+		PauseSubState.musicSuffix = '-ivan4k';
+
+		this.visible = true;
+	}
+
+	override function getDeathQuote():Null<String>
+	{
+		var dadId:String = PlayState.instance?.currentStage?.getDad()?.characterId;
+		if (dadId == null) return null;
+
+		var lowered = dadId.toLowerCase();
+		if (!StringTools.contains(lowered, 'tankman')) return null;
+
+		var randomCensor:Array<Int> = [];
+		if (!Preferences.naughtyness)
+		{
+			// 6 - "goddamn"
+			// 7 - "weak ass"
+			randomCensor = [6, 7];
+		}
+		else if (Constants.CENSOR_EXPLETIVES)
+		{
+			randomCensor = [6, 7];
+		}
+
+		return Paths.sound('jeffGameover-ivan4k/jeffGameover-' + FlxG.random.int(1, 7, randomCensor));
+	}
+}

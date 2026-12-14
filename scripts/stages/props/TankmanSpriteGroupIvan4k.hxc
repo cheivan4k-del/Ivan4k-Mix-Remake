@@ -1,0 +1,185 @@
+import flixel.FlxSprite;
+import flixel.group.FlxTypedSpriteGroup;
+import flixel.util.FlxSort;
+import funkin.Conductor;
+import funkin.FunkinMemory;
+import funkin.graphics.shaders.AdjustColorShader;
+import funkin.play.PlayState;
+
+class TankmanSpriteGroupIvan4k extends FlxTypedSpriteGroup
+{
+  public static final MAX_SIZE:Int = 14;
+  static inline var MIN_SPAWN_GAP_MS:Float = 320; // reduce crowding, keep sync to shot notes
+
+  var tankmanTimes:Array<Float> = [];
+  var tankmanDirs:Array<Bool> = [];
+  
+  // Шейдер для танкменов (как у Dad из PhillyTrainErectPicoStage на 10%)
+  var tankmanShader:AdjustColorShader;
+
+  public function new()
+  {
+    super(0, 0, MAX_SIZE);
+    this.zIndex = 25;
+    
+    // Создаём шейдер для танкменов
+    setupShader();
+
+    FunkinMemory.cacheTexture(Paths.image('tankmanKilled1', 'week7'));
+  }
+  
+  // Создание шейдера (значения как у Dad: hue=-19, saturation=-42, contrast=31, brightness=-22)
+  function setupShader():Void
+  {
+    tankmanShader = new AdjustColorShader();
+    tankmanShader.hue = -19;
+    tankmanShader.saturation = -42;
+    tankmanShader.contrast = 31;
+    tankmanShader.brightness = -22;
+  }
+  
+  // Применение шейдера к танкмену
+  function applyShaderToTankman(tankman:TankmanSprite):Void
+  {
+    if (tankman != null && tankmanShader != null)
+    {
+      tankman.shader = tankmanShader;
+    }
+  }
+
+  public function isValid():Bool
+  {
+    return group != null;
+  }
+
+  public override function reset(X:Float, Y:Float):Void
+  {
+    group.clear();
+    initTimemap();
+  }
+
+  public function initTimemap():Void
+  {
+    tankmanTimes = [];
+    tankmanDirs = [];
+
+    // 1) Preferred source: picospeaker chart (matches speaker shot timeline).
+    var animChart:SongDifficulty = PlayState.instance.currentSong.getDifficulty('picospeaker', PlayState.instance.currentVariation);
+    // 2) Fallback: default variation picospeaker.
+    if (animChart == null) animChart = PlayState.instance.currentSong.getDifficulty('picospeaker', 'default');
+    // 3) Last fallback: currently selected difficulty (so tankmen still appear).
+    if (animChart == null && PlayState.instance.currentDifficulty != null)
+    {
+      animChart = PlayState.instance.currentSong.getDifficulty(PlayState.instance.currentDifficulty, PlayState.instance.currentVariation);
+      if (animChart == null) animChart = PlayState.instance.currentSong.getDifficulty(PlayState.instance.currentDifficulty, 'default');
+    }
+    if (animChart == null) return;
+
+    var animNotes:Array<SongNoteData> = animChart.notes;
+    animNotes.sort(function(a:SongNoteData, b:SongNoteData):Int
+    {
+      return FlxSort.byValues(FlxSort.ASCENDING, a.time, b.time);
+    });
+
+    // Spawn on shot timeline, but with random "rest windows":
+    // one spawn every 3/5/6 notes (random), plus dense-burst guard.
+    var lastAcceptedTime:Float = -999999;
+    var notesUntilSpawn:Int = spawnStrideRandom();
+    for (note in animNotes)
+    {
+      notesUntilSpawn--;
+      if (notesUntilSpawn > 0) continue;
+
+      if ((note.time - lastAcceptedTime) < MIN_SPAWN_GAP_MS)
+      {
+        notesUntilSpawn = 1;
+        continue;
+      }
+      lastAcceptedTime = note.time;
+      notesUntilSpawn = spawnStrideRandom();
+
+      tankmanTimes.push(note.time);
+      var goingRight:Bool = (note.data == 2 || note.data == 3) ? false : true;
+      tankmanDirs.push(goingRight);
+    }
+  }
+
+  function createTankman(initX:Float, initY:Float, strumTime:Float, goingRight:Bool, scale:Float):Void
+  {
+    var tankman:TankmanSprite = group.recycle(FlxSprite, _initTankmanObj, false, true);
+
+    tankman.x = initX;
+    tankman.y = initY;
+    tankman.scale.set(scale, scale);
+    tankman.flipX = !goingRight;
+    tankman.strumTime = strumTime;
+    // Push death position farther away from Gordey.
+    tankman.endingOffset = FlxG.random.float(280, 520);
+    // Keep run readable but ensure they reach shot timing cleanly.
+    tankman.runSpeed = FlxG.random.float(0.48, 0.66);
+    tankman.goingRight = goingRight;
+    tankman.zIndex = 25;
+    
+    // Применяем шейдер к созданному танкмену
+    applyShaderToTankman(tankman);
+
+    this.add(tankman);
+  }
+
+  function _initTankmanObj():TankmanSprite
+  {
+    return new TankmanSprite();
+  }
+
+  public override function update(elapsed:Float):Void
+  {
+    super.update(elapsed);
+    
+    // Применяем шейдер ко всем существующим танкменам (на случай если новые появятся)
+    if (tankmanShader != null)
+    {
+      for (member in group)
+      {
+        if (member != null && member.shader == null)
+        {
+          member.shader = tankmanShader;
+        }
+      }
+    }
+
+    while (true)
+    {
+      // Spawn a bit ahead of time so they run in before getting shot.
+      var cutoff:Float = Conductor.instance.songPosition + (1000 * 4.0);
+      if (tankmanTimes.length > 0 && tankmanTimes[0] <= cutoff)
+      {
+        var nextTime:Float = tankmanTimes.shift();
+        var goingRight:Bool = tankmanDirs.shift();
+        var xPos = 9999;
+        // Higher on screen than before.
+        var yPos:Float = 85 + FlxG.random.int(10, 28);
+        var scale:Float = 1.0;
+        createTankman(xPos, yPos, nextTime, goingRight, scale);
+      }
+      else
+      {
+        break;
+      }
+    }
+  }
+
+  public override function kill():Void
+  {
+    super.kill();
+    tankmanTimes = [];
+    tankmanDirs = [];
+  }
+
+  inline function spawnStrideRandom():Int
+  {
+    var pick:Int = FlxG.random.int(0, 2);
+    if (pick == 0) return 3;
+    if (pick == 1) return 5;
+    return 6;
+  }
+}

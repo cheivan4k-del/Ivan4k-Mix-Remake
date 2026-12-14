@@ -1,0 +1,104 @@
+{
+  "version": "1.0.0",
+  "name": "Ivan4k (Car)",
+  "renderType": "multianimateatlas",
+  "singTime": 8.0,
+  "assetPath": "shared:characters/ivan4k/car",
+  "flipX": true,
+  "offsets": [17, 14],
+  "cameraOffsets": [-18, 36],
+  "healthIcon": {
+    "id": "ivan4k"
+  },
+  "death": {
+    "cameraOffsets": [-73, 42]
+  },
+  "animations": [
+    {
+      "name": "idle",
+      "prefix": "Idle"
+    },
+    {
+      "name": "idle-hold",
+      "prefix": "Idle",
+      "frameIndices": [10, 11, 12, 13],
+      "looped": true
+    },
+    {
+      "name": "singLEFT",
+      "prefix": "Pose Left"
+    },
+    {
+      "name": "singLEFT-hold",
+      "prefix": "Pose Left",
+      "frameIndices": [4, 5, 6, 7, 8],
+      "looped": true
+    },
+    {
+      "name": "singDOWN",
+      "prefix": "Pose Down"
+    },
+    {
+      "name": "singDOWN-hold",
+      "prefix": "Pose Down",
+      "frameIndices": [4, 5, 6, 7, 8],
+      "looped": true
+    },
+    {
+      "name": "singUP",
+      "prefix": "Pose Up"
+    },
+    {
+      "name": "singUP-hold",
+      "prefix": "Pose Up",
+      "frameIndices": [4, 5, 6, 7, 8],
+      "looped": true
+    },
+    {
+      "name": "singRIGHT",
+      "prefix": "Pose Right"
+    },
+    {
+      "name": "singRIGHT-hold",
+      "prefix": "Pose Right",
+      "frameIndices": [4, 5, 6, 7, 8],
+      "looped": true
+    },
+    {
+      "name": "singLEFTmiss",
+      "prefix": "Pose Miss Left"
+    },
+    {
+      "name": "singDOWNmiss",
+      "prefix": "Pose Miss Down"
+    },
+    {
+      "name": "singUPmiss",
+      "prefix": "Pose Miss Up"
+    },
+    {
+      "name": "singRIGHTmiss",
+      "prefix": "Pose Miss Right"
+    },
+    {
+      "asset": "shared:characters/ivan4k/default/death",
+      "frameRate": 16,
+      "name": "firstDeath",
+      "prefix": "firstDeath",
+      "atlasSettings": {
+        "uniqueInCache": true
+      }
+    },
+    {
+      "assetPath": "shared:characters/ivan4k/default/death",
+      "name": "deathLoop",
+      "prefix": "deathLoop",
+      "looped": true
+    },
+    {
+      "asset": "shared:characters/ivan4k/default/death",
+      "name": "deathConfirm",
+      "prefix": "deathConfirm"
+    }
+  ]
+}

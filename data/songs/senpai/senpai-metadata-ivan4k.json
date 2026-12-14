@@ -1,0 +1,48 @@
+{
+ "version": "2.2.4",
+ "songName": "Senpai (Ivan4k Mix)",
+ "artist": "JamSkrimer",
+ "charter": "Nonem + JamSkrimer",
+ "offsets": { },
+ "playData": {
+  "difficulties": [
+   "easy",
+   "normal",
+   "hard"
+  ],
+  "characters": {
+   "player": "ivan4k-pixel",
+   "girlfriend": "darina-speaker-pixel",
+   "opponent": "senpai",
+   "instrumental": "ivan4k",
+   "altInstrumentals": [
+    "",
+    "pico"
+   ],
+   "opponentVocals": [
+    "senpai-ivan4k"
+   ],
+   "playerVocals": [
+    "ivan4k-pixel"
+   ]
+  },
+  "stage": "schoolIvan4k",
+  "noteStyle": "pixel-ivan4k",
+  "ratings": {
+   "easy": 1,
+   "normal": 2,
+   "hard": 3
+  },
+  "album": "Ivan4kMix2",
+  "previewEnd": 0.155844155844156
+ },
+ "generatedBy": "Friday Night Funkin' - v0.8.5",
+ "timeChanges": [
+  {
+   "t": 0,
+   "b": 0,
+   "bpm": 144,
+   "bt": [4, 4, 4, 4]
+  }
+ ]
+}

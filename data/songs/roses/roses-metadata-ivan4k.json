@@ -1,0 +1,44 @@
+{
+  "version": "2.2.4",
+  "songName": "Roses (Ivan4k Mix)",
+  "artist": "Wers",
+  "charter": "Tarmich + Ivan4k",
+  "divisions": 96,
+  "looped": false,
+  "offsets": {
+    "instrumental": 0.0,
+    "altInstrumentals": {
+      "pico-ivan4k": -4000.0
+    },
+    "altVocals": {
+      "pico-ivan4k": {
+        "senpai-angry": 4000.0,
+        "ivan4k-pixel": 4000.0
+      }
+    }
+  },
+  "playData": {
+    "songVariations": [],
+    "difficulties": ["easy", "normal", "hard"],
+    "characters": {
+      "player": "ivan4k-pixel",
+      "girlfriend": "darina-speaker-pixel",
+      "opponent": "senpai-angry",
+      "instrumental": "ivan4k",
+     "altInstrumentals": [      ],      
+     "opponentVocals": ["senpai"],
+      "playerVocals": ["ivan4k"]
+    },
+    "stage": "schoolIvan4k",
+    "album": "Ivan4kMix2",
+    "noteStyle": "pixel-ivan4k",
+    "ratings": { "easy": 3, "normal": 4, "hard": 5 },
+    "previewStart": 0,
+    "previewEnd": 15000
+  },
+  "generatedBy": "Friday Night Funkin'",
+  "timeFormat": "ms",
+  "timeChanges": [
+    { "t": 0, "b": 0, "bpm": 120, "n": 4, "d": 4, "bt": [4, 4, 4, 4] }
+  ]
+}

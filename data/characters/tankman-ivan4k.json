@@ -1,0 +1,58 @@
+{
+  "version": "1.0.0",
+  "name": "Tankman (Ivan4k Mix)",
+  "renderType": "multianimateatlas",
+  "assetPath": "shared:characters/tankman/ivan4k",
+  "offsets": [3, -44],
+  "cameraOffsets": [-3, 32],
+  "healthIcon": {
+    "id": "tankman"
+  },
+   "animations": [
+    {
+      "name": "idle",
+      "prefix": "idle"
+    },
+    {
+      "name": "singLEFT",
+      "prefix": "left"
+    },
+    {
+      "name": "singDOWN",
+      "prefix": "down"
+    },
+    {
+      "name": "singUP",
+      "prefix": "up"
+    },
+    {
+      "name": "singRIGHT",
+      "prefix": "right"
+    },
+    {
+      "name": "Intro-ugh",
+      "prefix": "intro-ugh"
+    },
+    {
+      "name": "amazed",
+      "frameRate": 12,
+     "prefix": "amazed"
+    },
+    {
+      "name": "ugh",
+      "prefix": "ugh"
+    },
+    {
+      "name": "laugh",
+      "prefix": "laugh"
+    },
+    {
+      "name": "beat it",
+      "prefix": "beat it"
+    },
+    {
+      "name": "ugh-alt",
+      "prefix": "ugh-alt"
+    }
+  ]
+}

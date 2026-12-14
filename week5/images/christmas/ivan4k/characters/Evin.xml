@@ -1,0 +1,19 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="Evin.png">
+	<!-- Created with Adobe Animate version 23.0.0.407 -->
+	<!-- http://www.adobe.com/products/animate.html -->
+	<SubTexture name="idle Evin0000" x="0" y="0" width="252" height="508" frameX="0" frameY="-6" frameWidth="252" frameHeight="515"/>
+	<SubTexture name="idle Evin0001" x="0" y="0" width="252" height="508" frameX="0" frameY="-6" frameWidth="252" frameHeight="515"/>
+	<SubTexture name="idle Evin0002" x="252" y="0" width="249" height="513" frameX="-1" frameY="-2" frameWidth="252" frameHeight="515"/>
+	<SubTexture name="idle Evin0003" x="252" y="0" width="249" height="513" frameX="-1" frameY="-2" frameWidth="252" frameHeight="515"/>
+	<SubTexture name="idle Evin0004" x="501" y="0" width="247" height="515" frameX="-2" frameY="0" frameWidth="252" frameHeight="515"/>
+	<SubTexture name="idle Evin0005" x="501" y="0" width="247" height="515" frameX="-2" frameY="0" frameWidth="252" frameHeight="515"/>
+	<SubTexture name="idle Evin0006" x="748" y="0" width="247" height="515" frameX="-2" frameY="0" frameWidth="252" frameHeight="515"/>
+	<SubTexture name="idle Evin0007" x="748" y="0" width="247" height="515" frameX="-2" frameY="0" frameWidth="252" frameHeight="515"/>
+	<SubTexture name="idle Evin0008" x="748" y="0" width="247" height="515" frameX="-2" frameY="0" frameWidth="252" frameHeight="515"/>
+	<SubTexture name="idle Evin0009" x="748" y="0" width="247" height="515" frameX="-2" frameY="0" frameWidth="252" frameHeight="515"/>
+	<SubTexture name="idle Evin0010" x="748" y="0" width="247" height="515" frameX="-2" frameY="0" frameWidth="252" frameHeight="515"/>
+	<SubTexture name="idle Evin0011" x="748" y="0" width="247" height="515" frameX="-2" frameY="0" frameWidth="252" frameHeight="515"/>
+	<SubTexture name="idle Evin0012" x="748" y="0" width="247" height="515" frameX="-2" frameY="0" frameWidth="252" frameHeight="515"/>
+	<SubTexture name="idle Evin0013" x="748" y="0" width="247" height="515" frameX="-2" frameY="0" frameWidth="252" frameHeight="515"/>
+</TextureAtlas>

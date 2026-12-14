@@ -1,0 +1,82 @@
+{
+  "version": "1.0.0",
+  "name": "School (Date) [Ivan4k]",
+  "cameraZoom": 0.8,
+  "directory": "week6",
+  "props": [
+    {
+      "name": "weebSky",
+      "assetPath": "weeb/ivan4k/weebSky",
+      "isPixel": true,
+      "animType": "sparrow",
+      "position": [-626, -78],
+      "scale": [5.5, 5.5],
+      "scroll": [0.55, 0.55],
+      "danceEvery": 0,
+      "zIndex": 10,
+      "animations": []
+    },
+    {
+      "name": "weebBackTrees",
+      "assetPath": "weeb/ivan4k/weebBackTrees",
+      "isPixel": true,
+      "animType": "sparrow",
+      "position": [-626, -78],
+      "scale": [5.5, 5.5],
+     "danceEvery": 0,
+      "zIndex": 20,
+      "animations": []
+    },
+    {
+      "name": "weebStreet",
+      "assetPath": "weeb/ivan4k/weebStreet",
+      "isPixel": true,
+      "animType": "sparrow",
+      "position": [-626, -78],
+      "scale": [5.5, 5.5],
+      "danceEvery": 0,
+      "zIndex": 30,
+      "animations": []
+    },
+    {
+      "name": "weebSchool",
+      "assetPath": "weeb/ivan4k/weebSchool",
+      "isPixel": true,
+      "animType": "sparrow",
+      "position": [-626, -78],
+      "scale": [5.5, 5.5],
+      "danceEvery": 0,
+      "zIndex": 40,
+      "animations": []
+    },
+    {
+      "name": "weebTreesBack",
+      "assetPath": "weeb/ivan4k/weebTreesBack",
+      "isPixel": true,
+      "animType": "sparrow",
+      "position": [-626, -78],
+      "scale": [5.5, 5.5],
+      "scroll": [0.95, 1],
+      "danceEvery": 0,
+      "zIndex": 60,
+      "animations": []
+    }
+  ],
+  "characters": {
+    "bf": {
+      "position": [1487, 1400],
+      "cameraOffsets": [-200, -94],
+      "zIndex": 52
+    },
+    "dad": {
+      "position": [506, 1500],
+      "cameraOffsets": [160, 0],
+      "zIndex": 51
+    },
+    "gf": {
+      "position": [990, 1263],
+      "cameraOffsets": [40, 40],
+      "zIndex": 50
+    }
+  }
+}

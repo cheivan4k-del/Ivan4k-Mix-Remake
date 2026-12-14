@@ -1,0 +1,255 @@
+import funkin.modding.module.ScriptedModule;
+import funkin.ui.options.OptionsState;
+import funkin.ui.options.PreferencesMenu;
+import funkin.save.Save;
+import flixel.FlxG;
+import funkin.Paths;
+import flixel.text.FlxTextBorderStyle;
+import StringTools;
+
+class Ivan4kMixDialogueLanguageOption extends ScriptedModule
+{
+  public static inline var MOD_OPTION_KEY:String = "ivan4kMix.dialogueLanguage";
+  public static inline var DESC_EN:String = "Select language for Ivan4k Mix dialogues and subtitles.";
+
+  public static inline var LANG_EN:String = "Ivan4k EN";
+  public static inline var LANG_RU:String = "Ivan4k RU";
+
+  var _prefsRef:Dynamic = null;
+  var _descIndex:Int = -1;
+  var _dialogLangItemRef:Dynamic = null;
+  var _liveLangKey:String = LANG_EN;
+
+  public function new()
+  {
+    super("ivan4k-mix-dialogue-language-option");
+  }
+
+  static function getSavedLanguageKey():String
+  {
+    if (Save.instance == null || Save.instance.modOptions == null) return LANG_EN;
+
+    var raw:Dynamic = null;
+    try { raw = Save.instance.modOptions.get(MOD_OPTION_KEY); } catch (_:Dynamic) { raw = null; }
+
+    var s:String = null;
+    try { s = '' + raw; } catch (_:Dynamic) { s = null; }
+
+    if (s == LANG_RU || s == LANG_EN) return s;
+    return LANG_EN;
+  }
+
+  static function setSavedLanguageKey(value:String):Void
+  {
+    if (Save.instance == null || Save.instance.modOptions == null) return;
+    try
+    {
+      Save.instance.modOptions.set(MOD_OPTION_KEY, value);
+      Save.instance.flush();
+    }
+    catch (_:Dynamic) {}
+  }
+
+  static function isRuLanguage(langKey:String):Bool
+  {
+    if (langKey == null) return false;
+    var s = langKey.toLowerCase();
+    return (s == "ivan4k ru" || s == "ru" || StringTools.contains(s, "ru"));
+  }
+
+  function findDialogueLangItem(prefs:Dynamic):Dynamic
+  {
+    if (prefs == null) return null;
+
+    var itemsObj:Dynamic = null;
+    try { itemsObj = prefs.__Field("items", false); } catch (_:Dynamic) { itemsObj = null; }
+    if (itemsObj == null) return null;
+
+    var members:Dynamic = null;
+    try { members = itemsObj.members; } catch (_:Dynamic) { members = null; }
+    if (members == null) return null;
+
+    try
+    {
+      for (item in members)
+      {
+        var nm:String = null;
+        try { nm = '' + item.name; } catch (_:Dynamic) { nm = null; }
+        if (nm == "Dialogue Language") return item;
+      }
+    }
+    catch (_:Dynamic) {}
+
+    return null;
+  }
+
+  function getLangFromDialogueItem(item:Dynamic):String
+  {
+    if (item == null) return _liveLangKey;
+
+    var currentKey:Dynamic = null;
+    try { currentKey = item.__Field("currentKey", false); } catch (_:Dynamic) { currentKey = null; }
+    if (currentKey == null) try { currentKey = item.currentKey; } catch (_:Dynamic) { currentKey = null; }
+
+    var raw:String = null;
+    try { raw = '' + currentKey; } catch (_:Dynamic) { raw = null; }
+    if (raw != null && raw != "") return isRuLanguage(raw) ? LANG_RU : LANG_EN;
+
+    var leftText:String = null;
+    try
+    {
+      var leftObj:Dynamic = item.__Field("lefthandText", false);
+      if (leftObj != null) leftText = '' + leftObj.text;
+    }
+    catch (_:Dynamic) {}
+    if (leftText == null) try { leftText = '' + item.lefthandText.text; } catch (_:Dynamic) { leftText = null; }
+
+    if (leftText != null && leftText != "") return isRuLanguage(leftText) ? LANG_RU : LANG_EN;
+
+    return _liveLangKey;
+  }
+
+  function forceDescriptionEN(prefs:Dynamic):Void
+  {
+    if (prefs == null) return;
+
+    if (_descIndex >= 0)
+    {
+      var descList:Dynamic = null;
+      try { descList = prefs.__Field("preferenceDesc", false); } catch (_:Dynamic) { descList = null; }
+      if (descList != null)
+      {
+        try { descList[_descIndex] = DESC_EN; } catch (_:Dynamic) {}
+      }
+    }
+
+    var itemsObj:Dynamic = null;
+    try { itemsObj = prefs.__Field("items", false); } catch (_:Dynamic) { itemsObj = null; }
+    if (itemsObj == null) return;
+
+    var idx:Int = -1;
+    try { idx = itemsObj.selectedIndex; } catch (_:Dynamic) { idx = -1; }
+    if (idx < 0) return;
+
+    var selectedItem:Dynamic = null;
+    try { selectedItem = itemsObj.members[idx]; } catch (_:Dynamic) { selectedItem = null; }
+    if (selectedItem == null) return;
+
+    var isDialogueItem:Bool = false;
+    if (_dialogLangItemRef != null)
+    {
+      try { isDialogueItem = (selectedItem == _dialogLangItemRef); } catch (_:Dynamic) { isDialogueItem = false; }
+    }
+    if (!isDialogueItem && _descIndex >= 0) isDialogueItem = (idx == _descIndex);
+    if (!isDialogueItem)
+    {
+      var nm:String = null;
+      try { nm = '' + selectedItem.name; } catch (_:Dynamic) { nm = null; }
+      if (nm != null)
+      {
+        var lowered = nm.toLowerCase();
+        isDialogueItem = StringTools.contains(lowered, "dialogue") && StringTools.contains(lowered, "language");
+      }
+    }
+    if (!isDialogueItem) return;
+
+    var itemDescObj:Dynamic = null;
+    try { itemDescObj = prefs.__Field("itemDesc", false); } catch (_:Dynamic) { itemDescObj = null; }
+    if (itemDescObj == null) return;
+
+    try { itemDescObj.setFormat(Paths.font('vcr.ttf'), 32, 0xFFFFFFFF, "center", FlxTextBorderStyle.OUTLINE, 0xFF000000, true); } catch (_:Dynamic) {}
+    try { itemDescObj.borderSize = 3; } catch (_:Dynamic) {}
+    try { itemDescObj.text = DESC_EN; } catch (_:Dynamic) {}
+  }
+
+  override function onStateChangeEnd(event)
+  {
+    super.onStateChangeEnd(event);
+    if (!Std.isOfType(event.targetState, OptionsState)) return;
+
+    // The IVAN MIX options page instead of the vanilla preferences page.
+    var prefs = getIvanPage(event.targetState);
+    if (prefs == null) return;
+
+    _prefsRef = prefs;
+
+    var alreadyAdded:Bool = false;
+    try { alreadyAdded = (prefs.__Field("__ivan4kMixDialogueLangAdded", false) == true); } catch (_:Dynamic) { alreadyAdded = false; }
+    if (alreadyAdded) return;
+    try { prefs.__SetField("__ivan4kMixDialogueLangAdded", true, false); } catch (_:Dynamic) {}
+
+    var values = [
+      LANG_EN => LANG_EN,
+      LANG_RU => LANG_RU,
+    ];
+
+    _liveLangKey = getSavedLanguageKey();
+
+    var itemsObj:Dynamic = null;
+    try { itemsObj = prefs.__Field("items", false); } catch (_:Dynamic) { itemsObj = null; }
+    _descIndex = (itemsObj != null) ? itemsObj.length : -1;
+
+    prefs.createPrefItemEnum(
+      "Dialogue Language",
+      DESC_EN,
+      values,
+      function(key:String, value:String):Void {
+        var canonicalLang = isRuLanguage(key) || isRuLanguage(value) ? LANG_RU : LANG_EN;
+        _liveLangKey = canonicalLang;
+        setSavedLanguageKey(canonicalLang);
+        forceDescriptionEN(prefs);
+      },
+      _liveLangKey
+    );
+
+    _dialogLangItemRef = findDialogueLangItem(prefs);
+    forceDescriptionEN(prefs);
+  }
+
+  override function onUpdate(event):Void
+  {
+    super.onUpdate(event);
+
+    if (!Std.isOfType(FlxG.state, OptionsState)) return;
+    if (_prefsRef == null) return;
+
+    if (_dialogLangItemRef == null) _dialogLangItemRef = findDialogueLangItem(_prefsRef);
+    if (_dialogLangItemRef != null)
+    {
+      var realtimeLang = getLangFromDialogueItem(_dialogLangItemRef);
+      if (realtimeLang != _liveLangKey)
+      {
+        _liveLangKey = realtimeLang;
+        setSavedLanguageKey(_liveLangKey);
+      }
+    }
+
+    forceDescriptionEN(_prefsRef);
+  }
+
+  // Get the dedicated IVAN MIX page, creating it if needed.
+  function getIvanPage(state:Dynamic):Dynamic
+  {
+    var codex:Dynamic = null;
+    try { codex = state.optionsCodex; } catch (_:Dynamic) { codex = null; }
+    if (codex == null) return null;
+
+    var page:Dynamic = null;
+    try { page = codex.pages.get('ivanMix'); } catch (_:Dynamic) { page = null; }
+    if (page != null) return page;
+
+    page = null;
+    try { page = codex.addPage('ivanMix', new PreferencesMenu()); } catch (_:Dynamic) { page = null; }
+    if (page == null) return null;
+
+    try { page.onExit.add(() -> codex.switchPage('options')); } catch (_:Dynamic) {}
+    try { page.preferenceDesc = []; } catch (_:Dynamic) {}
+    try { for (shit in page.items) shit.destroy(); } catch (_:Dynamic) {}
+    try { for (shit in page.preferenceItems) shit.destroy(); } catch (_:Dynamic) {}
+    try { page.items.clear(); } catch (_:Dynamic) {}
+    try { page.preferenceItems.clear(); } catch (_:Dynamic) {}
+    try { page.preferenceDesc = []; } catch (_:Dynamic) {}
+
+    return page;
+  }
+}
